@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { color-scheme: light; }
+  body {
+    @apply bg-chalk text-ink font-sans antialiased;
+    margin: 0;
+  }
+  /* Visible keyboard focus everywhere. Non-negotiable. */
+  :focus-visible {
+    outline: 2px solid theme('colors.brass');
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* SIGNATURE ELEMENT: the barber-pole spine.
+     A real helix rendered in CSS that fills as the customer moves
+     through the booking steps. Vertical rail on desktop, thin bar on
+     mobile. This is the one place the design is loud — everything
+     else stays quiet. */
+  .pole {
+    background-image: repeating-linear-gradient(
+      45deg,
+      theme('colors.signal') 0px, theme('colors.signal') 10px,
+      theme('colors.chalk')  10px, theme('colors.chalk')  20px,
+      theme('colors.enamel') 20px, theme('colors.enamel') 30px,
+      theme('colors.chalk')  30px, theme('colors.chalk')  40px
+    );
+    background-size: 100% 56px;
+    animation: pole-turn 2.4s linear infinite;
+  }
+  @keyframes pole-turn {
+    from { background-position: 0 0; }
+    to   { background-position: 0 56px; }
+  }
+
+  .label {
+    @apply text-[11px] uppercase tracking-[0.18em] text-steel font-medium;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center px-5 py-3 font-medium
+           transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-primary { @apply btn bg-enamel text-chalk hover:bg-moss; }
+  .btn-brass   { @apply btn bg-brass text-ink hover:bg-[#d9ab48]; }
+  .btn-ghost   { @apply btn border border-steel/40 text-ink hover:border-ink; }
+  .field {
+    @apply w-full border border-steel/40 bg-white px-3 py-2.5 text-[15px]
+           focus:border-enamel focus:outline-none;
+  }
+  .card { @apply border border-steel/25 bg-white; }
+}
