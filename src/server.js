@@ -90,6 +90,40 @@ app.use(
 
 app.get('/health', (req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
 
+/**
+ * GET /health/db — the check /health should always have been.
+ *
+ * /health returns 200 without touching Postgres, so a completely
+ * unusable API (no tables, wrong database, Postgres down) still looks
+ * "up". That is exactly how you end up with health passing and every
+ * other endpoint 500ing. This one actually queries.
+ */
+app.get('/health/db', async (req, res) => {
+  const { pool } = require('./db');
+  try {
+    const { rows } = await pool.query(
+      `SELECT current_database() AS db,
+              (SELECT COUNT(*) FROM information_schema.tables
+               WHERE table_schema='public')::int AS tables,
+              (SELECT COUNT(*) FROM information_schema.tables
+               WHERE table_schema='public' AND table_name='tenants')::int AS has_tenants`
+    );
+    const r = rows[0];
+    if (r.has_tenants === 0) {
+      return res.status(503).json({
+        ok: false,
+        database: r.db,
+        tables: r.tables,
+        error: 'Connected, but the "tenants" table does not exist. Run: npm run db:setup',
+      });
+    }
+    res.json({ ok: true, database: r.db, tables: r.tables });
+  } catch (err) {
+    console.error('[health/db]', err.code || '', err.message);
+    res.status(503).json({ ok: false, code: err.code, error: err.message });
+  }
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/owner', ownerRoutes);
 app.use('/api/staff', staffRoutes);
@@ -106,10 +140,46 @@ app.use((err, req, res, next) => {
   if (err && err.code === 'LIMIT_UNEXPECTED_FILE') {
     return res.status(400).json({ error: 'Unexpected file field.' });
   }
-  console.error(err);
+  // Postgres errors carry a code that says exactly what is wrong. The
+  // old handler printed the object and threw the code away, so a
+  // "relation does not exist" and a genuine bug looked identical in the
+  // log AND identical to the caller ("Something went wrong on our end").
+  const PG_HINTS = {
+    '42P01': 'a table is missing — run: npm run db:setup',
+    '42703': 'a column is missing — run: npm run db:setup',
+    '3D000': 'that database does not exist — run: createdb <name>',
+    '28P01': 'wrong username or password in DATABASE_URL',
+    '42501': 'the database user lacks permission on that table',
+    '23505': 'unique violation',
+    '23503': 'foreign key violation',
+    '23P01': 'exclusion constraint (double booking)',
+    '22P02': 'invalid UUID or number in the request',
+    '57P01': 'Postgres shut down the connection',
+    ECONNREFUSED: 'Postgres is not running or not reachable',
+  };
+
   const status = err.status || 500;
+  if (status >= 500) {
+    console.error(
+      `\n[error] ${req.method} ${req.originalUrl}  code=${err.code || 'none'}  ${err.message}` +
+      (PG_HINTS[err.code] ? `\n[error]   -> ${PG_HINTS[err.code]}` : '')
+    );
+    if (err.detail) console.error(`[error]   detail: ${err.detail}`);
+    console.error(err.stack || err);
+  }
+
+  // In development, tell the caller what actually broke. A generic
+  // message is right for customers in production and actively harmful
+  // when you are trying to get the thing running.
+  const dev = process.env.NODE_ENV !== 'production';
   res.status(status).json({
-    error: status === 500 ? 'Something went wrong on our end' : err.message,
+    error:
+      status === 500
+        ? dev
+          ? `${err.message}${PG_HINTS[err.code] ? ` (${PG_HINTS[err.code]})` : ''}`
+          : 'Something went wrong on our end'
+        : err.message,
+    ...(dev && status === 500 ? { code: err.code } : {}),
   });
 });
 
@@ -125,7 +195,44 @@ if (!process.env.JWT_SECRET) {
   process.exit(1);
 }
 
-const server = app.listen(PORT, () => console.log(`API listening on :${PORT}`));
+const server = app.listen(PORT, async () => {
+  console.log(`API listening on :${PORT}`);
+
+  // BOOT-TIME DATABASE CHECK.
+  // The API used to start happily against a database with no tables in
+  // it and only reveal the problem as a 500 on the first request. Now
+  // it says so in the first three lines of the log.
+  try {
+    const { pool } = require('./db');
+    const { rows } = await pool.query(
+      `SELECT current_database() AS db,
+              (SELECT COUNT(*) FROM information_schema.tables
+               WHERE table_schema='public' AND table_name='tenants')::int AS has_tenants`
+    );
+    if (rows[0].has_tenants === 0) {
+      console.error('');
+      console.error('  ####################################################');
+      console.error(`  #  Connected to "${rows[0].db}" but there are NO TABLES.`);
+      console.error('  #  Every endpoint that touches data will return 500.');
+      console.error('  #');
+      console.error('  #  Fix:   npm run db:setup');
+      console.error('  #  Check: npm run db:doctor');
+      console.error('  ####################################################');
+      console.error('');
+    } else {
+      console.log(`Database "${rows[0].db}" looks set up.`);
+    }
+  } catch (err) {
+    console.error('');
+    console.error('  ####################################################');
+    console.error(`  #  CANNOT REACH POSTGRES: ${err.message}`);
+    console.error('  #  Every endpoint that touches data will return 500.');
+    console.error('  #');
+    console.error('  #  Diagnose: npm run db:doctor');
+    console.error('  ####################################################');
+    console.error('');
+  }
+});
 
 // Clean shutdown so `node --watch` restarts don't leave the port bound.
 for (const sig of ['SIGINT', 'SIGTERM']) {

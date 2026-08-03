@@ -205,6 +205,29 @@ export type ReviewData = {
   mapsUrl: string | null; reviews: Review[];
 };
 
+/** Owner-written review. Separate from the Google cache on purpose. */
+export type CustomReview = {
+  id: string;
+  author: string;
+  rating: number;
+  text: string;
+  photo_url: string | null;
+  reviewed_on: string | null;
+  display_order?: number;
+  is_published?: boolean;
+  created_at?: string;
+};
+
+/** What the carousel actually renders, whatever the source was. */
+export type CarouselReview = {
+  key: string;
+  author: string;
+  rating: number | null;
+  text: string;
+  photo: string | null;
+  when: string;
+};
+
 export type ShopPayload = {
   shop: Shop;
   staff: Staff[];
@@ -213,6 +236,8 @@ export type ShopPayload = {
   faqs: Faq[];
   portfolio: Photo[];
   reviews: ReviewData | null;
+  /** May be absent if the API predates the custom_reviews table. */
+  customReviews?: CustomReview[];
 };
 
 export type Summary = {

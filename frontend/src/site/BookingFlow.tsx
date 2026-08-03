@@ -154,38 +154,71 @@ export default function BookingFlow() {
 
   return (
     <div className="min-h-screen bg-chalk">
-      {/* SIGNATURE: the barber pole fills as you progress.
-          Thin bar across the top on a phone, full-height rail on
-          desktop. Driven by one CSS variable so there is no
-          window-width branching in render. */}
-      <div
-        className="fixed inset-x-0 top-0 z-30 h-1.5 bg-steel/20 sm:inset-y-0 sm:right-auto sm:h-auto sm:w-3"
-        style={{ '--fill': `${((step + 1) / STEPS.length) * 100}%` } as React.CSSProperties}
-      >
-        <div className="pole h-full w-[var(--fill)] transition-all duration-500 sm:h-[var(--fill)] sm:w-full" />
-      </div>
+      {/* ---------------- STICKY HEADER + PROGRESS ----------------
+          The barber-pole rail moved from a fixed edge strip into the
+          progress bar itself. Same signature, but now it sits where the
+          eye already is — a decorative rail down the left edge of a
+          phone was invisible in practice and stole 12px of width.
 
-      <div className="mx-auto max-w-2xl px-6 pb-24 pt-10 sm:pl-12">
-        <Link to={`/shop/${slug}`} className="label hover:text-ink">
-          ← {shop.shop_name}
-        </Link>
+          Numbered steps on desktop, a single "Step 2 of 5" line plus a
+          filled bar on mobile. Five labelled circles do not fit at
+          375px without shrinking the text below 16px. */}
+      <header className="sticky top-0 z-30 border-b border-steel/15 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-4 px-5 py-3">
+          <Link to={`/shop/${slug}`} className="label truncate hover:text-ink">
+            ← {shop.shop_name}
+          </Link>
+          <span className="shrink-0 font-mono text-[13px] text-steel sm:hidden">
+            Step {step + 1} of {STEPS.length}
+          </span>
+        </div>
 
-        {/* Step trail — reflects real sequence, so numbering earns its place. */}
-        <ol className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {STEPS.map((s, i) => (
-            <li key={s} className={i === step ? 'font-medium text-ink' : 'text-steel'}>
-              <button
-                disabled={i > step}
-                onClick={() => setStep(i)}
-                className="disabled:cursor-default disabled:opacity-50"
-              >
-                <span className="font-mono text-xs">{i + 1}</span> {s}
-              </button>
-            </li>
-          ))}
+        {/* desktop: labelled, clickable steps */}
+        <ol className="mx-auto hidden max-w-lg items-center gap-1 px-5 pb-3 sm:flex">
+          {STEPS.map((s, i) => {
+            const done = i < step;
+            const current = i === step;
+            return (
+              <li key={s} className="flex flex-1 items-center gap-1">
+                <button
+                  disabled={i > step}
+                  onClick={() => setStep(i)}
+                  aria-current={current ? 'step' : undefined}
+                  className="group flex min-h-[44px] flex-1 flex-col items-center gap-1 disabled:cursor-default"
+                >
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs transition-all duration-200 ${
+                      current
+                        ? 'bg-brass text-ink shadow-card'
+                        : done
+                          ? 'bg-ink text-chalk'
+                          : 'bg-steel/15 text-steel'
+                    }`}
+                  >
+                    {done ? '✓' : i + 1}
+                  </span>
+                  <span className={`text-[12px] ${current ? 'font-medium text-ink' : 'text-steel'}`}>
+                    {s}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
 
-        <div className="mt-8">
+        {/* mobile: one bar, filled in barber-pole stripes */}
+        <div className="h-1.5 w-full bg-steel/15 sm:hidden">
+          <div
+            className="pole h-full transition-all duration-500"
+            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+          />
+        </div>
+      </header>
+
+      {/* Content column capped at ~500px: a booking step is a single
+          decision, and a wide column makes it look like a form. */}
+      <div className="mx-auto max-w-lg px-5 pb-24 pt-8">
+        <div className="animate-fade-in">
           {/* ---- 1. BARBER ---- */}
           {step === 0 && (
             <section>
@@ -200,12 +233,14 @@ export default function BookingFlow() {
                     <button
                       key={b.id}
                       onClick={() => { setStaffId(b.id); setServiceId(null); setSlot(null); setStep(1); }}
-                      className={`card flex items-center gap-4 p-3 text-left hover:border-enamel ${staffId === b.id ? 'border-enamel' : ''}`}
+                      className={`card-interactive flex items-center gap-4 p-4 text-left ${
+                        staffId === b.id ? 'border-brass ring-2 ring-brass/25' : ''
+                      }`}
                     >
                       <Avatar name={b.name} photo={b.photo_url} />
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-medium">{b.name}</p>
-                        {b.bio && <p className="line-clamp-2 text-sm text-steel">{b.bio}</p>}
+                        {b.bio && <p className="clamp-2 text-sm text-steel">{b.bio}</p>}
                       </div>
                     </button>
                   ))}
@@ -226,23 +261,27 @@ export default function BookingFlow() {
                   />
                 </div>
               ) : (
-                <div className="mt-6">
+                <div className="mt-6 space-y-2">
                   {services.map((s) => (
                     <button
                       key={s.id}
                       onClick={() => { setServiceId(s.id); setSlot(null); setStep(2); }}
-                      className={`flex w-full items-center justify-between gap-4 border-b border-steel/20 py-4 text-left hover:bg-white ${serviceId === s.id ? 'bg-white' : ''}`}
+                      className={`card-interactive flex w-full items-center justify-between gap-4 p-4 text-left ${
+                        serviceId === s.id ? 'border-brass ring-2 ring-brass/25' : ''
+                      }`}
                     >
-                      <span>
-                        <span className="font-medium">{s.name}</span>
+                      <span className="min-w-0">
+                        <span className="block font-medium">{s.name}</span>
                         {s.description && (
                           <span className="mt-0.5 block text-sm text-steel">{s.description}</span>
                         )}
-                        <span className="mt-0.5 block font-mono text-xs text-steel">
+                        <span className="mt-1 block font-mono text-xs text-steel-light">
                           {duration(s.duration_minutes)}
                         </span>
                       </span>
-                      <span className="shrink-0 font-display text-xl">{money(s.price_pence)}</span>
+                      <span className="shrink-0 font-display text-xl text-brass-dark">
+                        {money(s.price_pence)}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -265,10 +304,10 @@ export default function BookingFlow() {
                     <button
                       key={iso}
                       onClick={() => { setDate(iso); setSlot(null); setStep(3); }}
-                      className={`border py-3 text-center ${active ? 'border-enamel bg-enamel text-chalk' : 'border-steel/30 bg-white hover:border-ink'}`}
+                      className={`tile flex-col py-3 ${active ? 'tile-active' : ''}`}
                     >
-                      <span className="label block">{DAY_SHORT[d.day()]}</span>
-                      <span className="mt-1 block font-display text-xl">{d.date()}</span>
+                      <span className={`label ${active ? 'text-ink/70' : ''}`}>{DAY_SHORT[d.day()]}</span>
+                      <span className="mt-0.5 font-display text-xl">{d.date()}</span>
                     </button>
                   );
                 })}
@@ -300,7 +339,7 @@ export default function BookingFlow() {
                     <button
                       key={s.startsAt}
                       onClick={() => { setSlot(s); setStep(4); }}
-                      className={`border py-3 font-mono text-sm ${slot?.startsAt === s.startsAt ? 'border-enamel bg-enamel text-chalk' : 'border-steel/30 bg-white hover:border-ink'}`}
+                      className={`tile py-3 font-mono text-sm ${slot?.startsAt === s.startsAt ? 'tile-active' : ''}`}
                     >
                       {s.label}
                     </button>
@@ -315,12 +354,17 @@ export default function BookingFlow() {
             <section>
               <h1 className="font-display text-3xl sm:text-4xl">Last bit</h1>
 
-              <div className="mt-6 border-l-2 border-brass bg-white p-4">
+              {/* Order summary. Brass left rule ties it to the price,
+                  which is the number people re-read before confirming. */}
+              <div className="card mt-6 border-l-4 border-l-brass p-4">
                 <p className="font-medium">
                   {service.name} with {barber?.name}
                 </p>
-                <p className="mt-1 font-mono text-sm text-steel">
-                  {fmt(slot.startsAt, 'ddd D MMM · HH:mm', tz)} · {duration(service.duration_minutes)} · {money(service.price_pence)}
+                <p className="mt-1.5 font-mono text-sm text-steel">
+                  {fmt(slot.startsAt, 'ddd D MMM · HH:mm', tz)} · {duration(service.duration_minutes)}
+                </p>
+                <p className="mt-2 font-display text-2xl text-brass-dark">
+                  {money(service.price_pence)}
                 </p>
               </div>
 
@@ -364,11 +408,28 @@ export default function BookingFlow() {
               >
                 {submitting ? 'Booking…' : 'Confirm booking'}
               </button>
-              <p className="mt-3 text-center text-xs text-steel">
+              <p className="mt-3 text-center text-[13px] text-steel">
                 No payment now. You can cancel from the confirmation email.
               </p>
             </section>
           )}
+        </div>
+
+        {/* ---------------- BACK / CANCEL ----------------
+            Every step except the first gets a prominent Back button.
+            Cancel is a quiet link, not a button — it is the one action
+            on this screen we are not encouraging. */}
+        <div className="mt-10 flex items-center justify-between gap-4 border-t border-steel/15 pt-6">
+          {step > 0 ? (
+            <button onClick={() => setStep(step - 1)} className="btn-ghost">
+              ← Back
+            </button>
+          ) : (
+            <span />
+          )}
+          <Link to={`/shop/${slug}`} className="text-sm text-steel underline underline-offset-4 hover:text-ink">
+            Cancel
+          </Link>
         </div>
       </div>
     </div>
@@ -380,9 +441,9 @@ function Avatar({ name, photo }: { name: string; photo: string | null }) {
   // browser on :5173 can actually fetch from the API on :4000.
   const src = assetUrl(photo);
   return src ? (
-    <img src={src} alt="" className="h-16 w-16 shrink-0 object-cover" />
+    <img src={src} alt="" className="avatar h-16 w-16" />
   ) : (
-    <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-enamel/10 font-display text-2xl text-enamel/50">
+    <div className="avatar flex h-16 w-16 items-center justify-center bg-brass/15 font-display text-2xl text-brass-dark">
       {name.charAt(0)}
     </div>
   );

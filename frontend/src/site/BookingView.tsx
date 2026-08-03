@@ -126,7 +126,7 @@ export default function BookingView() {
       {b.phone && (
         <p className="mt-6 text-center text-sm text-steel">
           Need to change something? Call{' '}
-          <a href={`tel:${b.phone}`} className="font-mono text-enamel underline underline-offset-4">{b.phone}</a>
+          <a href={`tel:${b.phone}`} className="link font-mono text-ink">{b.phone}</a>
         </p>
       )}
 

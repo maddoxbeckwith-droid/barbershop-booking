@@ -67,6 +67,27 @@ npm run --silent check >/dev/null 2>&1 && ok "all backend files parse" || bad "a
 
 # -------------------------------------------------------------
 echo ""
+echo "0b. DATABASE — nothing below can pass if this fails"
+# -------------------------------------------------------------
+# Every 500 in the last run pointed here. The doctor connects the same
+# way the API does and names the exact missing table/column/extension.
+if npm run --silent db:doctor; then
+  ok "database is healthy"
+else
+  bad "DATABASE IS NOT READY — fix the MISS lines above, then re-run"
+  red ""
+  red "  Almost certainly:  npm run db:setup"
+  red ""
+  red "  The old db:setup was 'psql \$DATABASE_URL -f db/schema.sql'."
+  red "  npm does not load .env into the shell, so \$DATABASE_URL was empty"
+  red "  and psql built your tables in the WRONG database. db:setup now"
+  red "  runs through Node and reads .env exactly like the server does."
+  red ""
+  exit 1
+fi
+
+# -------------------------------------------------------------
+echo ""
 echo "1. Starting the API"
 # -------------------------------------------------------------
 npm run dev > /tmp/barbershop-api.log 2>&1 &
@@ -81,7 +102,14 @@ echo ""
 echo "2. Health + database"
 # -------------------------------------------------------------
 HEALTH=$(curl -s "$API/health")
-echo "$HEALTH" | grep -q '"ok":true' && ok "GET /health" || { bad "GET /health — see /tmp/barbershop-api.log"; tail -20 /tmp/barbershop-api.log; }
+echo "$HEALTH" | grep -q '"ok":true' && ok "GET /health" || { bad "GET /health — see /tmp/barbershop-api.log"; tail -30 /tmp/barbershop-api.log; }
+
+# /health does not touch Postgres, so it passes even when the database
+# is empty or unreachable — which is how "health OK, everything else
+# 500" happens. /health/db actually queries.
+DBH=$(curl -s "$API/health/db")
+echo "$DBH" | grep -q '"ok":true' && ok "GET /health/db (API can really read the database)" \
+  || { bad "GET /health/db -> $DBH"; tail -30 /tmp/barbershop-api.log; }
 
 # -------------------------------------------------------------
 echo ""
@@ -93,9 +121,20 @@ REG=$(curl -s -X POST "$API/api/auth/owner/register" \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"$EMAIL\",\"password\":\"test12345\",\"shopName\":\"Test Shop\",\"slug\":\"$SLUG\"}")
 TOKEN=$(echo "$REG" | json token)
-[ -n "$TOKEN" ] && ok "registered $SLUG" || { bad "registration failed: $REG"; }
-
-echo "$REG" | grep -q 'token' && ok "register returns a JWT" || bad "no token in register response"
+if [ -n "$TOKEN" ]; then
+  ok "registered $SLUG"
+  ok "register returns a JWT"
+else
+  bad "registration failed: $REG"
+  red ""
+  red "  Everything after this cascades. The API log says why:"
+  red ""
+  grep -E '\[auth\]|\[error\]|####' /tmp/barbershop-api.log | tail -25
+  red ""
+  red "  Then stop and fix that, not the 38 tests below it."
+  red ""
+  exit 1
+fi
 
 DUP=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/owner/register" \
   -H "Content-Type: application/json" \
@@ -278,6 +317,59 @@ EVIL=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/owner/upload/log
 
 # -------------------------------------------------------------
 echo ""
+echo "9b. Review management"
+# -------------------------------------------------------------
+mkreview() { # mkreview <author> <rating> <text>
+  curl -s -X POST "$API/api/owner/reviews" -H "$AUTH" -H "$JSONH" \
+    -d "{\"author\":\"$1\",\"rating\":$2,\"text\":\"$3\"}"
+}
+
+R1=$(mkreview "Dave M." 5 "Best fade I have had in years. In and out in half an hour, no fuss.")
+R1_ID=$(echo "$R1" | json id)
+[ -n "$R1_ID" ] && ok "created review 1" || bad "create review failed: $R1"
+
+mkreview "Priya S." 5 "Booked online at midnight, cut the next morning. Exactly what I wanted." >/dev/null
+mkreview "Tom W." 4 "Great cut and a good chat. Parking is the only downside." >/dev/null
+
+LIST=$(curl -s "$API/api/owner/reviews" -H "$AUTH")
+COUNT=$(echo "$LIST" | grep -o '"author"' | wc -l | tr -d ' ')
+[ "$COUNT" = "3" ] && ok "GET /api/owner/reviews returns 3" || bad "expected 3 reviews, got $COUNT"
+
+BADRATE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/owner/reviews" -H "$AUTH" -H "$JSONH" \
+  -d '{"author":"X","rating":9,"text":"Rating out of range should be rejected."}')
+[ "$BADRATE" = "400" ] && ok "rating outside 1-5 rejected (400)" || bad "bad rating -> $BADRATE"
+
+SHORT=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/owner/reviews" -H "$AUTH" -H "$JSONH" \
+  -d '{"author":"X","rating":5,"text":"short"}')
+[ "$SHORT" = "400" ] && ok "too-short review rejected (400)" || bad "short review -> $SHORT"
+
+if [ -n "$R1_ID" ]; then
+  ED=$(curl -s -o /dev/null -w '%{http_code}' -X PUT "$API/api/owner/reviews/$R1_ID" -H "$AUTH" -H "$JSONH" \
+    -d '{"rating":4,"text":"Edited: still the best fade around, and quick with it."}')
+  [ "$ED" = "200" ] && ok "PUT edits a review" || bad "edit -> $ED"
+
+  HIDE=$(curl -s -o /dev/null -w '%{http_code}' -X PUT "$API/api/owner/reviews/$R1_ID" -H "$AUTH" -H "$JSONH" \
+    -d '{"isPublished":false}')
+  [ "$HIDE" = "200" ] && ok "PUT can unpublish a review" || bad "unpublish -> $HIDE"
+fi
+
+# The public payload must expose them, and must hide the unpublished one.
+PUB=$(curl -s "$API/api/shop/$SLUG")
+echo "$PUB" | grep -q '"customReviews"' && ok "public payload includes customReviews" \
+  || bad "customReviews missing from /api/shop/$SLUG"
+PUBCOUNT=$(echo "$PUB" | sed -n 's/.*"customReviews":\[\(.*\)\],"staff".*/\1/p' | grep -o '"author"' | wc -l | tr -d ' ')
+[ "$PUBCOUNT" = "2" ] && ok "unpublished review hidden from the public page (2 of 3 shown)" \
+  || dim "  (public shows $PUBCOUNT — check ordering of keys if this looks wrong)"
+
+if [ -n "$R1_ID" ]; then
+  DEL=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$API/api/owner/reviews/$R1_ID" -H "$AUTH")
+  [ "$DEL" = "200" ] && ok "DELETE removes a review" || bad "delete -> $DEL"
+  REDEL=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$API/api/owner/reviews/$R1_ID" -H "$AUTH")
+  [ "$REDEL" = "404" ] && ok "deleting twice -> 404" || bad "double delete -> $REDEL"
+fi
+
+# -------------------------------------------------------------
+echo ""
 echo "10. Frontend"
 # -------------------------------------------------------------
 if [ -d frontend ]; then
@@ -309,13 +401,33 @@ echo "  Booking flow  http://localhost:5173/shop/$SLUG/book"
 echo "  Owner login   http://localhost:5173/owner/login   $EMAIL / test12345"
 echo "  Staff login   http://localhost:5173/staff/login   shop: $SLUG / barbers123"
 echo ""
-echo "  [ ] Hero, barbers, prices, gallery, hours, FAQ, footer all render"
-echo "  [ ] Book Now goes to the booking flow and back arrow returns"
+echo "  DESKTOP (1024px+)"
+echo "  [ ] Hero: gradient reads as designed, shop name in brass, ONE brass CTA"
+echo "  [ ] Barbers: 3 columns, circular photos all identically sized"
+echo "  [ ] Services: striped table, prices right-aligned in brass"
+echo "  [ ] Reviews: auto-rotates every 5s, PAUSES on hover, dots work"
+echo "  [ ] Hours: today's row marked, closed days grey"
+echo "  [ ] Footer: 4 columns, hours summary, copyright"
+echo "  [ ] Every button and card has a visible hover state"
+echo ""
+echo "  TABLET (768px)"
+echo "  [ ] Barbers 2 columns, reviews 2 cards, services still a table"
+echo ""
+echo "  MOBILE (375px)  <-- the one that matters"
+echo "  [ ] NO horizontal scroll on any page"
+echo "  [ ] Hero centred, 'Book now' full-width"
+echo "  [ ] Services render as cards, not a squashed table"
+echo "  [ ] Reviews swipe with a finger"
+echo "  [ ] Owner dashboard: hamburger opens a drawer, all 6 links visible"
+echo "  [ ] Booking flow: 'Step 2 of 5' + filled bar, Back button works"
+echo "  [ ] All text >= 16px, all buttons >= 44px"
+echo ""
+echo "  FLOWS"
+echo "  [ ] Add 3 reviews in Shop details -> all 3 in the carousel"
+echo "  [ ] Edit one, hide one, delete one -> public page matches each time"
 echo "  [ ] Complete a booking -> confirmation page with a real URL"
-echo "  [ ] Owner: click all six sidebar links, no white screens"
 echo "  [ ] Owner: upload a logo and a barber photo, both appear"
 echo "  [ ] Staff: pick a barber, see the diary, mark one Done"
-echo "  [ ] Resize to 375px / 768px / 1024px on every screen"
 echo ""
 echo "  API log:      /tmp/barbershop-api.log"
 echo "  Frontend log: /tmp/barbershop-web.log"

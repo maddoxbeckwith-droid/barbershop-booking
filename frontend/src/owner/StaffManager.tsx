@@ -153,9 +153,9 @@ export default function StaffManager() {
                 <button key={s.id} onClick={() => openEdit(s)}
                   className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-chalk">
                   {photo ? (
-                    <img src={photo} alt="" className="h-12 w-12 shrink-0 object-cover" />
+                    <img src={photo} alt="" className="avatar h-12 w-12" />
                   ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-enamel/10 font-display text-lg text-enamel/50">
+                    <div className="avatar flex h-12 w-12 items-center justify-center bg-brass/15 font-display text-lg text-brass-dark">
                       {s.name.charAt(0)}
                     </div>
                   )}

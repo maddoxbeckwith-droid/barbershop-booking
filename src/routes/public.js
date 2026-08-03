@@ -68,6 +68,21 @@ router.get('/:slug', async (req, res, next) => {
       ),
     ]);
 
+    // Owner-written reviews. Wrapped separately so a shop whose database
+    // predates the custom_reviews table still renders its whole page
+    // instead of 500ing — they just get no carousel until db:setup runs.
+    const customReviews = await query(
+      `SELECT id, author, rating, text, photo_url, reviewed_on
+       FROM custom_reviews
+       WHERE tenant_id = $1 AND is_published
+       ORDER BY display_order, created_at DESC`,
+      [req.tenantId]
+    ).then((r) => r.rows).catch((err) => {
+      if (err.code !== '42P01') console.error('custom_reviews query failed:', err.message);
+      else console.error('custom_reviews table is missing — run: npm run db:setup');
+      return [];
+    });
+
     if (!shop.rows[0]) return res.status(404).json({ error: 'Shop not found' });
 
     // Reviews are best-effort — a Google outage must not take the
@@ -82,7 +97,8 @@ router.get('/:slug', async (req, res, next) => {
 
     res.json({
       shop: shop.rows[0],
-      reviews,
+      reviews,          // Google, or null
+      customReviews,    // owner-written; the carousel prefers these
       staff: staff.rows,
       services: services.rows,
       hours: hours.rows,

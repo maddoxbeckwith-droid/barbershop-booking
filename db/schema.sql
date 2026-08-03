@@ -4,14 +4,36 @@
 -- ============================================================
 -- Tenancy model: shared database, shared schema, tenant_id on
 -- every business table. Every query MUST filter by tenant_id.
+--
+-- WHAT CHANGED IN THIS REBUILD
+--
+-- 1. EXTENSIONS MOVED TO THE TOP. `btree_gist` was created at the
+--    BOTTOM of this file, AFTER the ALTER TABLE that depends on it.
+--    On a fresh database that ALTER fails — and because the old
+--    `db:setup` ran psql without ON_ERROR_STOP, it failed SILENTLY.
+--    The result: the exclusion constraint that prevents double-booking,
+--    described in your own README as "the single most important line in
+--    the schema", was never created. Two customers could book the same
+--    slot and both would succeed.
+--    Run `npm run db:doctor` — it checks for this by name.
+--
+-- 2. Everything is IF NOT EXISTS / idempotent, so re-running this
+--    against an existing database is safe and non-destructive.
+--
+-- 3. google_place_id and review_cache moved up into the main
+--    definitions instead of being bolted on at the end.
 -- ============================================================
 
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+-- ------------------------------------------------------------
+-- EXTENSIONS — must come before anything that uses them
+-- ------------------------------------------------------------
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";     -- gen_random_uuid()
+CREATE EXTENSION IF NOT EXISTS btree_gist;     -- uuid = inside a GiST exclusion
 
 -- ------------------------------------------------------------
 -- TENANTS (one row per barbershop = one paying customer)
 -- ------------------------------------------------------------
-CREATE TABLE tenants (
+CREATE TABLE IF NOT EXISTS tenants (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     slug                TEXT UNIQUE NOT NULL,          -- URL: /shop/fades-barbers
     shop_name           TEXT NOT NULL,
@@ -27,6 +49,7 @@ CREATE TABLE tenants (
     timezone            TEXT NOT NULL DEFAULT 'Europe/London',
     brand_colour        TEXT DEFAULT '#111111',
     instagram_url       TEXT,
+    google_place_id     TEXT,
     -- staff shared login (owner sets this, all staff use it)
     staff_password_hash TEXT,
     -- billing / lifecycle
@@ -37,12 +60,15 @@ CREATE TABLE tenants (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_tenants_slug ON tenants(slug);
+-- Kept for databases created before google_place_id existed.
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS google_place_id TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_tenants_slug ON tenants(slug);
 
 -- ------------------------------------------------------------
 -- OWNERS (backend login — separate from staff shared password)
 -- ------------------------------------------------------------
-CREATE TABLE owners (
+CREATE TABLE IF NOT EXISTS owners (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id     UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     email         TEXT UNIQUE NOT NULL,
@@ -51,12 +77,12 @@ CREATE TABLE owners (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_owners_tenant ON owners(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_owners_tenant ON owners(tenant_id);
 
 -- ------------------------------------------------------------
 -- STAFF
 -- ------------------------------------------------------------
-CREATE TABLE staff (
+CREATE TABLE IF NOT EXISTS staff (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id     UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     name          TEXT NOT NULL,
@@ -70,12 +96,12 @@ CREATE TABLE staff (
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_staff_tenant ON staff(tenant_id) WHERE is_active;
+CREATE INDEX IF NOT EXISTS idx_staff_tenant ON staff(tenant_id) WHERE is_active;
 
 -- ------------------------------------------------------------
 -- SERVICES (the menu — owner editable)
 -- ------------------------------------------------------------
-CREATE TABLE services (
+CREATE TABLE IF NOT EXISTS services (
     id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id        UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     name             TEXT NOT NULL,
@@ -87,13 +113,13 @@ CREATE TABLE services (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_services_tenant ON services(tenant_id) WHERE is_active;
+CREATE INDEX IF NOT EXISTS idx_services_tenant ON services(tenant_id) WHERE is_active;
 
 -- ------------------------------------------------------------
 -- STAFF <-> SERVICES (who can do what)
 -- If a staff member has no rows here, they can do everything.
 -- ------------------------------------------------------------
-CREATE TABLE staff_services (
+CREATE TABLE IF NOT EXISTS staff_services (
     staff_id   UUID NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
     service_id UUID NOT NULL REFERENCES services(id) ON DELETE CASCADE,
     PRIMARY KEY (staff_id, service_id)
@@ -103,7 +129,7 @@ CREATE TABLE staff_services (
 -- SHOP OPENING HOURS (outer boundary for all bookings)
 -- day_of_week: 0 = Sunday ... 6 = Saturday
 -- ------------------------------------------------------------
-CREATE TABLE shop_hours (
+CREATE TABLE IF NOT EXISTS shop_hours (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     day_of_week SMALLINT NOT NULL CHECK (day_of_week BETWEEN 0 AND 6),
@@ -118,7 +144,7 @@ CREATE TABLE shop_hours (
 -- STAFF AVAILABILITY (per barber, inside shop hours)
 -- Multiple rows per day allowed (e.g. split shift / lunch gap)
 -- ------------------------------------------------------------
-CREATE TABLE staff_availability (
+CREATE TABLE IF NOT EXISTS staff_availability (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     staff_id    UUID NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
@@ -128,12 +154,12 @@ CREATE TABLE staff_availability (
     CHECK (end_time > start_time)
 );
 
-CREATE INDEX idx_availability_staff_day ON staff_availability(staff_id, day_of_week);
+CREATE INDEX IF NOT EXISTS idx_availability_staff_day ON staff_availability(staff_id, day_of_week);
 
 -- ------------------------------------------------------------
 -- TIME OFF / BLOCKED TIME (holidays, sick days, personal blocks)
 -- ------------------------------------------------------------
-CREATE TABLE staff_time_off (
+CREATE TABLE IF NOT EXISTS staff_time_off (
     id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id  UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     staff_id   UUID NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
@@ -144,14 +170,14 @@ CREATE TABLE staff_time_off (
     CHECK (ends_at > starts_at)
 );
 
-CREATE INDEX idx_time_off_staff ON staff_time_off(staff_id, starts_at, ends_at);
+CREATE INDEX IF NOT EXISTS idx_time_off_staff ON staff_time_off(staff_id, starts_at, ends_at);
 
 -- ------------------------------------------------------------
 -- BOOKINGS
 -- starts_at/ends_at stored as TIMESTAMPTZ (UTC).
 -- ends_at is written by the API from service duration.
 -- ------------------------------------------------------------
-CREATE TABLE bookings (
+CREATE TABLE IF NOT EXISTS bookings (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id           UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     staff_id            UUID NOT NULL REFERENCES staff(id) ON DELETE RESTRICT,
@@ -175,27 +201,35 @@ CREATE TABLE bookings (
     CHECK (ends_at > starts_at)
 );
 
-CREATE INDEX idx_bookings_staff_time ON bookings(staff_id, starts_at);
-CREATE INDEX idx_bookings_tenant_time ON bookings(tenant_id, starts_at);
-CREATE INDEX idx_bookings_token ON bookings(cancellation_token);
+CREATE INDEX IF NOT EXISTS idx_bookings_staff_time  ON bookings(staff_id, starts_at);
+CREATE INDEX IF NOT EXISTS idx_bookings_tenant_time ON bookings(tenant_id, starts_at);
+CREATE INDEX IF NOT EXISTS idx_bookings_token       ON bookings(cancellation_token);
 
 -- DOUBLE-BOOKING PROTECTION AT THE DATABASE LEVEL.
 -- This is the single most important line in the schema — do not
 -- rely on application checks alone, two simultaneous requests
 -- will slip past them.
-ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
-    EXCLUDE USING gist (
-        staff_id WITH =,
-        tstzrange(starts_at, ends_at) WITH &&
-    ) WHERE (status IN ('confirmed','completed'));
--- requires: CREATE EXTENSION btree_gist;
-
-CREATE EXTENSION IF NOT EXISTS btree_gist;
+--
+-- Wrapped in a DO block because ALTER TABLE ADD CONSTRAINT has no
+-- IF NOT EXISTS, and this file must be safe to re-run.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'no_overlapping_bookings'
+    ) THEN
+        ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
+            EXCLUDE USING gist (
+                staff_id WITH =,
+                tstzrange(starts_at, ends_at) WITH &&
+            ) WHERE (status IN ('confirmed','completed'));
+    END IF;
+END
+$$;
 
 -- ------------------------------------------------------------
 -- PORTFOLIO PHOTOS (haircut gallery, filterable by barber)
 -- ------------------------------------------------------------
-CREATE TABLE portfolio_photos (
+CREATE TABLE IF NOT EXISTS portfolio_photos (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id     UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     staff_id      UUID REFERENCES staff(id) ON DELETE SET NULL,
@@ -205,12 +239,12 @@ CREATE TABLE portfolio_photos (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_portfolio_tenant ON portfolio_photos(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_portfolio_tenant ON portfolio_photos(tenant_id);
 
 -- ------------------------------------------------------------
 -- FAQ (owner editable)
 -- ------------------------------------------------------------
-CREATE TABLE faqs (
+CREATE TABLE IF NOT EXISTS faqs (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id     UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     question      TEXT NOT NULL,
@@ -218,12 +252,12 @@ CREATE TABLE faqs (
     display_order INT NOT NULL DEFAULT 0
 );
 
-CREATE INDEX idx_faqs_tenant ON faqs(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_faqs_tenant ON faqs(tenant_id);
 
 -- ------------------------------------------------------------
 -- EMAIL LOG (so you can prove a confirmation was sent)
 -- ------------------------------------------------------------
-CREATE TABLE email_log (
+CREATE TABLE IF NOT EXISTS email_log (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID REFERENCES tenants(id) ON DELETE SET NULL,
     booking_id  UUID REFERENCES bookings(id) ON DELETE SET NULL,
@@ -235,6 +269,46 @@ CREATE TABLE email_log (
 );
 
 -- ------------------------------------------------------------
+-- GOOGLE REVIEW CACHE
+-- The Places API bills per call. Reviews change slowly. Cache for a
+-- day and serve stale on failure rather than showing an empty block.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS review_cache (
+    tenant_id  UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+    payload    JSONB NOT NULL,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ------------------------------------------------------------
+-- CUSTOM REVIEWS (owner-managed, shown in the carousel)
+--
+-- Deliberately NOT stored in review_cache. That table is a Google
+-- Places cache: one JSONB blob per tenant, primary-keyed on tenant_id,
+-- overwritten wholesale every 24 hours by getReviews(). Putting
+-- owner-written reviews in there would mean the next Google refresh
+-- silently deletes everything the owner typed.
+--
+-- Separate table, separate lifecycle. The public endpoint prefers
+-- these and falls back to Google.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS custom_reviews (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id     UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    author        TEXT NOT NULL,
+    rating        SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    text          TEXT NOT NULL,
+    photo_url     TEXT,
+    reviewed_on   DATE,                 -- when the customer left it, not when it was typed in
+    display_order INT NOT NULL DEFAULT 0,
+    is_published  BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_reviews_tenant
+    ON custom_reviews(tenant_id, display_order, created_at DESC);
+
+-- ------------------------------------------------------------
 -- updated_at triggers
 -- ------------------------------------------------------------
 CREATE OR REPLACE FUNCTION touch_updated_at() RETURNS TRIGGER AS $$
@@ -244,22 +318,20 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- DROP first: CREATE TRIGGER has no OR REPLACE before PG14, and
+-- re-running this file must not error.
+DROP TRIGGER IF EXISTS trg_tenants_updated  ON tenants;
 CREATE TRIGGER trg_tenants_updated  BEFORE UPDATE ON tenants
     FOR EACH ROW EXECUTE FUNCTION touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_staff_updated    ON staff;
 CREATE TRIGGER trg_staff_updated    BEFORE UPDATE ON staff
     FOR EACH ROW EXECUTE FUNCTION touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_bookings_updated ON bookings;
 CREATE TRIGGER trg_bookings_updated BEFORE UPDATE ON bookings
     FOR EACH ROW EXECUTE FUNCTION touch_updated_at();
 
--- ------------------------------------------------------------
--- GOOGLE REVIEW CACHE
--- The Places API bills per call. Reviews change slowly. Cache for a
--- day and serve stale on failure rather than showing an empty block.
--- ------------------------------------------------------------
-ALTER TABLE tenants ADD COLUMN IF NOT EXISTS google_place_id TEXT;
-
-CREATE TABLE IF NOT EXISTS review_cache (
-    tenant_id  UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
-    payload    JSONB NOT NULL,
-    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+DROP TRIGGER IF EXISTS trg_custom_reviews_updated ON custom_reviews;
+CREATE TRIGGER trg_custom_reviews_updated BEFORE UPDATE ON custom_reviews
+    FOR EACH ROW EXECUTE FUNCTION touch_updated_at();

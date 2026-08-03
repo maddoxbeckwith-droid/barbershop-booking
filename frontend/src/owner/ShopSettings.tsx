@@ -6,6 +6,7 @@ import type { OwnerContext } from './OwnerLayout';
 import { useOwnerAuth } from '../lib/auth';
 import { Spinner, Field, ErrorNote, Empty, Toast } from '../components/ui';
 import ImageUpload, { MultiImageUpload } from '../components/ImageUpload';
+import ReviewsManager from './ReviewsManager';
 
 /**
  * Fixed / added here:
@@ -280,6 +281,11 @@ export default function ShopSettings() {
         </div>
         {photos.length === 0 && <div className="mt-4"><Empty title="No photos yet." /></div>}
       </section>
+
+      {/* ----------------------- REVIEWS ------------------------- */}
+      {/* Owner-written reviews drive the carousel on the public page.
+          They take priority over Google — see ReviewsCarousel. */}
+      <ReviewsManager onChange={() => flash('Reviews updated')} />
 
       {/* ------------------------- FAQ --------------------------- */}
       <section>

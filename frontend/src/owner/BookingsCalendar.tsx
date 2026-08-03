@@ -102,13 +102,11 @@ export default function BookingsCalendar() {
             const isToday = d.isSame(dayjs().tz(tz), 'day');
             return (
               <button key={d.format('YYYY-MM-DD')} onClick={() => setDay(d)}
-                className={`border py-2 text-center ${
-                  active
-                    ? 'border-enamel bg-enamel text-chalk'
-                    : `bg-white hover:border-ink ${isToday ? 'border-brass' : 'border-steel/25'}`
+                className={`tile flex-col py-2 ${
+                  active ? 'tile-active' : isToday ? 'border-brass/60' : ''
                 }`}>
-                <span className="label block">{DAY_SHORT[d.day()]}</span>
-                <span className="mt-0.5 block font-display text-lg">{d.date()}</span>
+                <span className={`label ${active ? 'text-ink/70' : ''}`}>{DAY_SHORT[d.day()]}</span>
+                <span className="font-display text-lg">{d.date()}</span>
               </button>
             );
           })}
@@ -138,18 +136,23 @@ export default function BookingsCalendar() {
                   .filter((b) => b.staff_id === s.id)
                   .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
                 return (
-                  <div key={s.id}>
-                    <p className="label border-b border-steel/25 pb-2">{s.name}</p>
-                    <div className="mt-2 space-y-1.5">
-                      {theirs.length === 0 && <p className="py-3 text-sm text-steel">Free all day</p>}
+                  // Each barber gets its own tinted column so the eye
+                  // can tell them apart at a glance — six unbounded
+                  // stacks of white cards all look like one list.
+                  <div key={s.id} className="rounded-lg bg-chalk-light p-3">
+                    <p className="label border-b border-steel/20 pb-2 text-ink">{s.name}</p>
+                    <div className="mt-3 space-y-2">
+                      {theirs.length === 0 && (
+                        <p className="py-3 text-center text-sm text-steel-light">Free all day</p>
+                      )}
                       {theirs.map((b) => (
                         <button key={b.id} onClick={() => setSelected(b)}
-                          className={`card w-full p-2.5 text-left hover:border-enamel ${b.status === 'no_show' ? 'opacity-50' : ''}`}>
-                          <span className="font-mono text-sm text-enamel">
+                          className={`card-interactive w-full border-l-4 border-l-brass p-3 text-left ${b.status === 'no_show' ? 'border-l-signal opacity-60' : ''}`}>
+                          <span className="font-mono text-sm font-medium text-brass-dark">
                             {fmt(b.starts_at, 'HH:mm', tz)}
                           </span>
                           <span className="mt-0.5 block truncate font-medium">{b.customer_name}</span>
-                          <span className="block truncate text-xs text-steel">{b.service_name_at_booking}</span>
+                          <span className="block truncate text-[13px] text-steel">{b.service_name_at_booking}</span>
                         </button>
                       ))}
                     </div>

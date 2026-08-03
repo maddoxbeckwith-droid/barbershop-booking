@@ -2,34 +2,58 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================
+   BASE
+   ========================================================== */
 @layer base {
-  :root { color-scheme: light; }
+  :root {
+    color-scheme: light;
+    /* Used by the carousel and progress bar so the timing is defined
+       in one place rather than sprinkled through components. */
+    --transition: 200ms;
+  }
 
   html {
-    /* Stops iOS bumping font sizes when a phone is turned sideways. */
-    -webkit-text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;   /* iOS: don't resize on rotate */
+    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-chalk text-ink font-sans antialiased;
     margin: 0;
+    /* 1.6 on body copy. Bodoni headings get their own tighter value
+       below — display faces fall apart at generous leading. */
+    line-height: 1.6;
   }
 
-  /* Bodoni Moda is a display face — it needs tight leading at size or
-     headings look like a stack of unrelated lines. */
-  h1, h2, h3 { @apply font-display leading-tight; }
+  /* TYPE SCALE — one step per level, all fluid so nothing needs a
+     media query. clamp(min, preferred, max) keeps 375px readable and
+     1024px+ from looking like a poster. */
+  h1 { @apply font-display leading-[1.1] tracking-[-0.01em]; font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem); }
+  h2 { @apply font-display leading-[1.15]; font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem); }
+  h3 { @apply font-display leading-[1.2]; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); }
 
-  /* Visible keyboard focus everywhere. Non-negotiable. */
+  /* Minimum 16px body text everywhere, per the brief. */
+  p, li, dd, dt, label, td, th { font-size: 1rem; }
+
+  a { @apply transition-colors; }
+
   :focus-visible {
-    outline: 2px solid theme('colors.brass');
+    outline: 2px solid theme('colors.brass.DEFAULT');
     outline-offset: 2px;
+    border-radius: 4px;
   }
 
-  /* iOS zooms the whole page when it focuses an input under 16px.
-     Setting 16px on touch inputs is the only reliable fix. */
+  /* iOS zooms the page when it focuses an input under 16px. This is
+     the only reliable fix and it is not optional on a booking form. */
   input, select, textarea { font-size: 16px; }
 
+  img { max-width: 100%; height: auto; }
+
+  ::selection { background: theme('colors.brass.DEFAULT'); color: theme('colors.ink.DEFAULT'); }
+
   @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
@@ -37,19 +61,24 @@
   }
 }
 
+/* ==========================================================
+   COMPONENTS
+   Every screen uses these classes and nothing else, so a change
+   here lands everywhere at once. That is the whole point.
+   ========================================================== */
 @layer components {
-  /* SIGNATURE ELEMENT: the barber-pole spine.
-     A real helix rendered in CSS that fills as the customer moves
-     through the booking steps. Vertical rail on desktop, thin bar on
-     mobile. This is the one place the design is loud — everything
-     else stays quiet. */
+
+  /* ---- SIGNATURE: the barber-pole spine ----
+     A real helix in CSS that fills as the customer moves through the
+     booking steps. Vertical rail on desktop, thin bar on mobile. This
+     is the one place the design is loud; everything else stays quiet. */
   .pole {
     background-image: repeating-linear-gradient(
       45deg,
-      theme('colors.signal') 0px, theme('colors.signal') 10px,
-      theme('colors.chalk')  10px, theme('colors.chalk')  20px,
-      theme('colors.enamel') 20px, theme('colors.enamel') 30px,
-      theme('colors.chalk')  30px, theme('colors.chalk')  40px
+      theme('colors.signal.DEFAULT') 0px, theme('colors.signal.DEFAULT') 10px,
+      theme('colors.chalk.DEFAULT')  10px, theme('colors.chalk.DEFAULT')  20px,
+      theme('colors.ink.DEFAULT')    20px, theme('colors.ink.DEFAULT')    30px,
+      theme('colors.chalk.DEFAULT')  30px, theme('colors.chalk.DEFAULT')  40px
     );
     background-size: 100% 56px;
     animation: pole-turn 2.4s linear infinite;
@@ -59,34 +88,146 @@
     to   { background-position: 0 56px; }
   }
 
+  /* ---- TYPOGRAPHY HELPERS ---- */
   .label {
     @apply text-[11px] uppercase tracking-[0.18em] text-steel font-medium;
   }
+  .eyebrow {
+    @apply label text-brass;
+  }
+  .lede {
+    @apply text-[17px] leading-relaxed text-steel;
+  }
 
-  /* BUTTONS — one base, three variants. Every screen uses these classes
-     and nothing else, so a change here lands everywhere.
-     min-h-[44px] is Apple's minimum tap target; below it people miss. */
+  /* ---- BUTTONS ----
+     One base, four variants, all 44px minimum. Below 44px people miss
+     on a phone; that is Apple's number and it is not negotiable on a
+     screen whose entire job is getting a booking finished. */
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center px-5 py-3 font-medium
-           transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2
+           rounded-lg px-5 py-3 text-[15px] font-medium
+           transition-all duration-200
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none;
   }
-  .btn-primary { @apply btn bg-enamel text-chalk hover:bg-moss; }
-  .btn-brass   { @apply btn bg-brass text-ink hover:bg-[#D9AB48]; }
-  .btn-ghost   { @apply btn border border-steel/40 text-ink hover:border-ink; }
+  /* Brass is the "do this" button. There should be exactly one per view. */
+  .btn-primary {
+    @apply btn bg-brass text-ink shadow-card
+           hover:bg-brass-light hover:shadow-card-hover
+           active:translate-y-px active:shadow-card;
+  }
+  /* Dark button for secondary-but-still-solid actions (Save, Confirm). */
+  .btn-ink {
+    @apply btn bg-ink text-chalk shadow-card
+           hover:bg-ink-600 hover:shadow-card-hover
+           active:translate-y-px active:shadow-card;
+  }
+  .btn-ghost {
+    @apply btn border border-steel/30 bg-white/60 text-ink
+           hover:border-ink hover:bg-white;
+  }
+  .btn-danger {
+    @apply btn bg-signal text-white shadow-card hover:bg-[#9A3A32] hover:shadow-card-hover;
+  }
+  /* Kept so older markup doesn't break. Brass is now the primary. */
+  .btn-brass { @apply btn-primary; }
 
+  .link {
+    @apply underline decoration-brass/50 underline-offset-4
+           hover:decoration-brass;
+  }
+
+  /* ---- FORMS ---- */
   .field {
-    @apply w-full border border-steel/40 bg-white px-3 py-2.5 text-[15px]
-           focus:border-enamel focus:outline-none disabled:bg-chalk;
+    @apply w-full rounded-lg border border-steel/30 bg-white px-3.5 py-2.5
+           text-[15px] text-ink shadow-inset transition-colors
+           placeholder:text-steel-light
+           focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass/20
+           disabled:bg-chalk disabled:text-steel;
   }
-  .card { @apply border border-steel/25 bg-white; }
+  .field-error {
+    @apply border-signal focus:border-signal focus:ring-signal/20;
+  }
+  .form-error {
+    @apply mt-1.5 block text-[13px] text-signal;
+  }
+  .form-hint {
+    @apply mt-1.5 block text-[13px] text-steel;
+  }
 
-  /* line-clamp is core Tailwind from 3.3, but spelling it out here
-     means the review and bio truncation cannot silently stop working
-     if the Tailwind version moves. */
-  .clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  /* ---- SURFACES ---- */
+  .card {
+    @apply rounded-lg border border-steel/15 bg-white shadow-card;
   }
+  /* Only for things that are actually clickable — a hover lift on a
+     static card is a lie about what will happen. */
+  .card-interactive {
+    @apply card cursor-pointer transition-all duration-200
+           hover:-translate-y-0.5 hover:border-brass/40 hover:shadow-card-hover;
+  }
+
+  /* ---- SELECTION TILES ----
+     Barber / day / time pickers in the booking flow. Selected state is
+     brass so it matches the primary action it leads to. */
+  .tile {
+    @apply flex min-h-[44px] items-center justify-center rounded-lg
+           border border-steel/25 bg-white text-center transition-all duration-200
+           hover:border-brass hover:shadow-card;
+  }
+  .tile-active {
+    @apply border-brass bg-brass text-ink shadow-card;
+  }
+
+  /* ---- TABLES ---- */
+  .table-striped tbody tr:nth-child(odd)  { @apply bg-white; }
+  .table-striped tbody tr:nth-child(even) { @apply bg-chalk-light; }
+  .table-striped tbody tr { @apply transition-colors; }
+  .table-striped tbody tr:hover { @apply bg-brass/5; }
+
+  /* ---- BADGES ---- */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1
+           text-[13px] font-medium;
+  }
+  .badge-success { @apply badge bg-success/10 text-success; }
+  .badge-danger  { @apply badge bg-signal-light text-signal; }
+  .badge-brass   { @apply badge bg-brass/15 text-brass-dark; }
+
+  /* ---- SECTION RHYTHM ----
+     One class instead of remembering py-12 sm:py-16 on nine sections. */
+  .section { @apply px-6 py-12 sm:py-16 lg:py-20; }
+  .container-page { @apply mx-auto w-full max-w-5xl; }
+
+  /* Hairline above a section heading. Cheap, and it stops long pages
+     reading as one undifferentiated scroll. */
+  .section-head { @apply flex flex-wrap items-baseline justify-between gap-3 border-b border-steel/15 pb-4; }
+
+  /* ---- MEDIA ---- */
+  /* Barber headshots. Circular and identically sized regardless of what
+     the owner uploaded — object-cover does the cropping so a portrait
+     and a landscape photo sit side by side without distortion. */
+  .avatar {
+    @apply shrink-0 rounded-full bg-ink/10 object-cover;
+  }
+
+  /* ---- LINE CLAMPS ---- */
+  .clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .clamp-4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ---- CAROUSEL ----
+     Native scroll-snap rather than a carousel library: swipe works on
+     touch for free, keyboard and screen readers work for free, and it
+     is ~40 lines instead of a 30KB dependency. */
+  .snap-row {
+    @apply flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .snap-row::-webkit-scrollbar { display: none; }
+  .snap-item { @apply w-full shrink-0 snap-center; }
+
+  .dot {
+    @apply h-2 w-2 rounded-full bg-steel/25 transition-all duration-200
+           hover:bg-steel/50;
+  }
+  .dot-active { @apply w-6 bg-brass; }
 }

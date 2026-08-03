@@ -75,7 +75,7 @@ export default function Dashboard() {
           <div className="card divide-y divide-steel/15">
             {today.map((b) => (
               <div key={b.id} className="flex items-center gap-4 px-4 py-3">
-                <span className="font-mono text-sm text-enamel">{fmt(b.starts_at, 'HH:mm', tz)}</span>
+                <span className="font-mono text-sm font-medium text-brass-dark">{fmt(b.starts_at, 'HH:mm', tz)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{b.customer_name}</span>
                   <span className="block truncate text-sm text-steel">

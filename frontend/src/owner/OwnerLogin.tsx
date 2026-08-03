@@ -51,8 +51,8 @@ export default function OwnerLogin() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-enamel px-6 py-12">
-      <div className="w-full max-w-sm bg-chalk p-8">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-ink-600 via-ink to-ink-900 px-6 py-12">
+      <div className="w-full max-w-sm rounded-2xl bg-chalk p-8 shadow-lift">
         <h1 className="font-display text-3xl">
           {registering ? 'Set up your shop' : 'Shop login'}
         </h1>

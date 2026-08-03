@@ -128,10 +128,10 @@ export default function StaffDiary() {
                   try { localStorage.setItem('bb_staff_id', s.id); } catch { /* ignore */ }
                   setMe(s.id);
                 }}
-                className="card flex w-full items-center gap-3 p-3 text-left hover:border-enamel">
+                className="card-interactive flex w-full items-center gap-3 p-3 text-left">
                 {assetUrl(s.photo_url)
-                  ? <img src={assetUrl(s.photo_url)} alt="" className="h-12 w-12 object-cover" />
-                  : <div className="flex h-12 w-12 items-center justify-center bg-enamel/10 font-display text-lg text-enamel/50">{s.name.charAt(0)}</div>}
+                  ? <img src={assetUrl(s.photo_url)} alt="" className="avatar h-12 w-12" />
+                  : <div className="avatar flex h-12 w-12 items-center justify-center bg-brass/15 font-display text-lg text-brass-dark">{s.name.charAt(0)}</div>}
                 <span className="font-medium">{s.name}</span>
               </button>
             ))}
@@ -182,8 +182,8 @@ export default function StaffDiary() {
             <div className="space-y-2">
               {bookings.map((b) => (
                 <button key={b.id} onClick={() => setSelected(b)}
-                  className="card flex w-full items-center gap-4 p-4 text-left hover:border-enamel">
-                  <span className="font-mono text-lg text-enamel">
+                  className="card-interactive flex w-full items-center gap-4 p-4 text-left">
+                  <span className="font-mono text-lg font-medium text-brass-dark">
                     {fmt(b.starts_at, 'HH:mm', tz)}
                   </span>
                   <span className="min-w-0 flex-1">

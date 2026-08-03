@@ -510,6 +510,162 @@ router.put('/faqs', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ---------------- CUSTOM REVIEWS ----------------
+//
+// Owner-written reviews, shown in the carousel on the public page.
+// Stored in `custom_reviews`, NOT `review_cache` — see the comment in
+// db/schema.sql for why (the Google cache is overwritten every 24h and
+// would eat them).
+//
+// NEEDS TESTING: add three reviews, reload the public page, confirm the
+// carousel shows all three and survives a refresh.
+
+const RATING_OK = (r) => Number.isInteger(Number(r)) && Number(r) >= 1 && Number(r) <= 5;
+
+/** GET /api/owner/reviews */
+router.get('/reviews', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, author, rating, text, photo_url, reviewed_on,
+              display_order, is_published, created_at
+       FROM custom_reviews WHERE tenant_id = $1
+       ORDER BY display_order, created_at DESC`,
+      [req.tenantId]
+    );
+    res.json({ reviews: rows });
+  } catch (err) {
+    if (err.code === '42P01') {
+      return res.status(500).json({
+        error: 'The custom_reviews table is missing. Run: npm run db:setup',
+      });
+    }
+    next(err);
+  }
+});
+
+/** POST /api/owner/reviews */
+router.post('/reviews', async (req, res, next) => {
+  const { author, rating, text, photoUrl, reviewedOn } = req.body || {};
+
+  if (!author || !String(author).trim()) {
+    return res.status(400).json({ error: 'Who left the review?' });
+  }
+  if (!RATING_OK(rating)) {
+    return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5' });
+  }
+  const body = String(text || '').trim();
+  if (body.length < 10) {
+    return res.status(400).json({ error: 'The review is too short — write at least 10 characters' });
+  }
+  if (body.length > 400) {
+    return res.status(400).json({ error: 'Keep reviews under 400 characters so the card stays readable' });
+  }
+
+  try {
+    // New reviews go to the front of the carousel. COALESCE handles the
+    // very first row, where MIN() is NULL.
+    const { rows } = await query(
+      `INSERT INTO custom_reviews (tenant_id, author, rating, text, photo_url, reviewed_on, display_order)
+       VALUES ($1,$2,$3,$4,$5,$6,
+               COALESCE((SELECT MIN(display_order) - 1 FROM custom_reviews WHERE tenant_id = $1), 0))
+       RETURNING *`,
+      [req.tenantId, String(author).trim().slice(0, 80), Number(rating), body,
+       photoUrl || null, reviewedOn || null]
+    );
+    res.status(201).json({ review: rows[0] });
+  } catch (err) {
+    if (err.code === '42P01') {
+      return res.status(500).json({
+        error: 'The custom_reviews table is missing. Run: npm run db:setup',
+      });
+    }
+    if (err.code === '22007' || err.code === '22008') {
+      return res.status(400).json({ error: 'That date is not valid — use YYYY-MM-DD' });
+    }
+    next(err);
+  }
+});
+
+/** PUT /api/owner/reviews/:id */
+router.put('/reviews/:id', async (req, res, next) => {
+  const { author, rating, text, photoUrl, reviewedOn, isPublished } = req.body || {};
+
+  if (author !== undefined && !String(author).trim()) {
+    return res.status(400).json({ error: 'Who left the review?' });
+  }
+  if (rating !== undefined && !RATING_OK(rating)) {
+    return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5' });
+  }
+  if (text !== undefined) {
+    const body = String(text).trim();
+    if (body.length < 10) return res.status(400).json({ error: 'The review is too short' });
+    if (body.length > 400) return res.status(400).json({ error: 'Keep reviews under 400 characters' });
+  }
+
+  // Only the fields actually sent are written, so a partial edit from
+  // the dashboard can't blank out the other columns.
+  const map = {
+    author: author === undefined ? undefined : String(author).trim().slice(0, 80),
+    rating: rating === undefined ? undefined : Number(rating),
+    text: text === undefined ? undefined : String(text).trim(),
+    photo_url: photoUrl === undefined ? undefined : (photoUrl || null),
+    reviewed_on: reviewedOn === undefined ? undefined : (reviewedOn || null),
+    is_published: isPublished === undefined ? undefined : Boolean(isPublished),
+  };
+  const updates = Object.entries(map).filter(([, v]) => v !== undefined);
+  if (!updates.length) return res.status(400).json({ error: 'Nothing to update' });
+
+  const set = updates.map(([k], i) => `${k} = $${i + 3}`).join(', ');
+  try {
+    const { rows } = await query(
+      `UPDATE custom_reviews SET ${set}
+       WHERE id = $1 AND tenant_id = $2 RETURNING *`,
+      [req.params.id, req.tenantId, ...updates.map(([, v]) => v)]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Review not found' });
+    res.json({ review: rows[0] });
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Review not found' });
+    next(err);
+  }
+});
+
+/** DELETE /api/owner/reviews/:id */
+router.delete('/reviews/:id', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      'DELETE FROM custom_reviews WHERE id = $1 AND tenant_id = $2 RETURNING id',
+      [req.params.id, req.tenantId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Review not found' });
+    res.json({ deleted: true });
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Review not found' });
+    next(err);
+  }
+});
+
+/**
+ * PUT /api/owner/reviews/order — drag-to-reorder support.
+ * Body: { ids: [id, id, ...] } in the order they should appear.
+ */
+router.put('/reviews-order', async (req, res, next) => {
+  const { ids } = req.body || {};
+  if (!Array.isArray(ids)) return res.status(400).json({ error: 'ids must be an array' });
+  try {
+    for (const [i, id] of ids.entries()) {
+      await query(
+        'UPDATE custom_reviews SET display_order = $1 WHERE id = $2 AND tenant_id = $3',
+        [i, id, req.tenantId]
+      );
+    }
+    res.json({ updated: true });
+  } catch (err) {
+    if (err.code === '22P02') return res.status(400).json({ error: 'Invalid review id' });
+    next(err);
+  }
+});
+
 // ---------------- DASHBOARD SUMMARY ----------------
 
 router.get('/summary', async (req, res, next) => {

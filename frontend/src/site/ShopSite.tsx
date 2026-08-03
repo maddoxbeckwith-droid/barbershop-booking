@@ -1,31 +1,38 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, assetUrl } from '../lib/api';
-import type { ShopPayload } from '../lib/api';
+import type { ShopPayload, Service } from '../lib/api';
 import { money, duration, prettyTime, hoursLabel, DAY_NAMES } from '../lib/format';
-import Reviews from '../components/Reviews';
+import ReviewsCarousel from '../components/ReviewsCarousel';
 import { Spinner, ErrorNote } from '../components/ui';
 
 /**
- * THE PUBLIC WEBSITE.
+ * THE PUBLIC SHOP WEBSITE
  *
- * Four bugs lived in this file:
+ * Design intent: this is the page a customer lands on from an Instagram
+ * bio at 11pm. It has one job — get them to tap Book now — and it gets
+ * roughly eight seconds to earn it.
  *
- * 1. It called api(`/shop/${slug}`) — no `/api` prefix — so every load
- *    hit the server's catch-all and returned 404 "Not found". THIS was
- *    the "GET /shop/:slug returns 404" report. The backend was fine.
- *    (api() now normalises the prefix, so it cannot recur.)
- * 2. It rendered `shop.about`. The API sends `about_text`. The about
- *    paragraph therefore always fell back to the placeholder.
- * 3. It imported `ReviewData` from lib/api where it did not exist, and
- *    imported `prettyTime`/`Empty` without using them — `npm run build`
- *    failed on all three even though `npm run dev` looked fine.
- * 4. "Book Now" flipped local state and rendered <BookingFlow slug=…
- *    onBooked=… />, props that component does not take. Booking is now
- *    a real route: /shop/:slug/book.
+ * The structural choices, and why:
  *
- * NEEDS TESTING: load /shop/<slug> and confirm hero, barbers, prices,
- * gallery, reviews, hours, FAQ and footer all render with real data.
+ *  - HERO is a deep ink gradient, not a stock photo, when the owner
+ *    hasn't uploaded one. A gradient with real type on it reads as
+ *    designed; a generic barber stock image reads as a template. When
+ *    the owner DOES upload a photo it sits under the same gradient as
+ *    a scrim, so the headline is legible over anything they pick.
+ *  - Shop name in brass, everything else chalk. Exactly one brass CTA
+ *    above the fold. Brass on more than one element per view and none
+ *    of them read as the action.
+ *  - SERVICES is a striped table on desktop and stacked cards below
+ *    640px. A table squeezed onto a phone is the single most common
+ *    way a small-business site looks broken.
+ *  - BARBERS are circular headshots at a fixed size. Owners upload
+ *    portrait, landscape and square photos; object-cover on a circle is
+ *    the only treatment that makes all three look intentional together.
+ *  - Sections alternate white / chalk so a long scroll has rhythm.
+ *
+ * NEEDS TESTING: 375px, 768px and 1024px on every section. No
+ * horizontal scroll at any width.
  */
 export default function ShopSite() {
   const { slug } = useParams<{ slug: string }>();
@@ -38,28 +45,35 @@ export default function ShopSite() {
     setLoading(true);
     setError(null);
     api<ShopPayload>(`/api/shop/${slug}`)
-      .then((r) => setData(r))
+      .then(setData)
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
   }, [slug]);
 
   useEffect(load, [load]);
 
-  // Tab title is free marketing and free orientation.
   useEffect(() => {
-    if (data?.shop?.shop_name) document.title = data.shop.shop_name;
+    if (data?.shop?.shop_name) document.title = `${data.shop.shop_name} — Book online`;
   }, [data]);
 
-  if (loading) return <div className="mx-auto max-w-lg p-8"><Spinner label="Loading the shop" /></div>;
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner label="Loading the shop" />
+      </div>
+    );
+  }
   if (error || !data) {
     return (
-      <div className="mx-auto max-w-lg p-8">
-        <ErrorNote onRetry={load}>{error || 'Shop not found'}</ErrorNote>
+      <div className="flex min-h-screen items-center justify-center px-6">
+        <div className="w-full max-w-md">
+          <ErrorNote onRetry={load}>{error || 'Shop not found'}</ErrorNote>
+        </div>
       </div>
     );
   }
 
-  const { shop, staff, services, hours, faqs, portfolio, reviews } = data;
+  const { shop, staff, services, hours, faqs, portfolio, reviews, customReviews } = data;
   const hero = assetUrl(shop.hero_image_url);
   const logo = assetUrl(shop.logo_url);
   const bookHref = `/shop/${slug}/book`;
@@ -68,73 +82,138 @@ export default function ShopSite() {
     .filter(Boolean)
     .join(', ');
 
+  const todayHours = hours.find((h) => h.day_of_week === new Date().getDay());
+  const openNow = todayHours && !todayHours.is_closed;
+
   return (
-    <div className="bg-white">
-      {/* ------------------------------ HERO ------------------------------ */}
-      <header className="relative overflow-hidden bg-ink text-chalk">
+    <div className="min-h-screen bg-white">
+      {/* ================= HERO ================= */}
+      <header className="relative isolate overflow-hidden">
+        {/* Layer 1: the gradient. Always present, so type is legible
+            whether or not there is a photo behind it. */}
+        <div className="absolute inset-0 -z-20 bg-gradient-to-br from-ink-600 via-ink to-ink-900" />
+
+        {/* Layer 2: the owner's photo, if they uploaded one. */}
         {hero && (
           <>
-            <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            {/* Scrim keeps the headline legible over any photo. */}
-            <div className="absolute inset-0 bg-ink/70" />
+            <img
+              src={hero}
+              alt=""
+              className="absolute inset-0 -z-10 h-full w-full object-cover opacity-40"
+            />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink-900 via-ink/70 to-ink/40" />
           </>
         )}
-        <div className="relative mx-auto max-w-5xl px-6 py-16 sm:py-24">
-          {logo && (
-            <img
-              src={logo}
-              alt={shop.shop_name}
-              className="mb-6 h-16 w-auto object-contain sm:h-20"
-            />
-          )}
-          <h1 className="font-display text-4xl leading-tight sm:text-6xl">{shop.shop_name}</h1>
-          {addressLine && <p className="mt-3 text-brass">{addressLine}</p>}
-          {shop.about_text && (
-            <p className="mt-5 max-w-2xl text-chalk/80">{shop.about_text}</p>
-          )}
 
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to={bookHref} className="btn-primary">Book now</Link>
-            {shop.phone && (
-              <a href={`tel:${shop.phone}`} className="btn-ghost border-chalk/40 text-chalk hover:border-chalk">
-                Call {shop.phone}
-              </a>
+        {/* Layer 3: a soft brass glow, top-right. Stops a flat gradient
+            reading as a coloured rectangle. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 -z-10 h-96 w-96 rounded-full bg-brass/10 blur-3xl"
+        />
+
+        <div className="container-page px-6 py-20 text-center sm:py-28 lg:py-32 lg:text-left">
+          <div className="animate-fade-up">
+            {logo && (
+              <img
+                src={logo}
+                alt={shop.shop_name}
+                className="mx-auto mb-8 h-16 w-auto object-contain sm:h-20 lg:mx-0"
+              />
+            )}
+
+            {/* Open/closed is the first thing a visitor wants at 11pm. */}
+            <p className="flex items-center justify-center gap-2 lg:justify-start">
+              <span className={`h-2 w-2 rounded-full ${openNow ? 'bg-success' : 'bg-steel-light'}`} />
+              <span className="label text-chalk/60">
+                {openNow
+                  ? `Open today ${prettyTime(todayHours!.open_time)} – ${prettyTime(todayHours!.close_time)}`
+                  : 'Closed today'}
+              </span>
+            </p>
+
+            <h1 className="mt-4 text-brass">{shop.shop_name}</h1>
+
+            {shop.about_text && (
+              <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-chalk/80 lg:mx-0">
+                {shop.about_text}
+              </p>
+            )}
+
+            {/* Full-width button on mobile, natural width from sm up. */}
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
+              <Link to={bookHref} className="btn-primary w-full sm:w-auto sm:px-10">
+                Book now
+              </Link>
+              {shop.phone && (
+                <a
+                  href={`tel:${shop.phone}`}
+                  className="btn-ghost w-full border-chalk/25 bg-transparent text-chalk hover:border-chalk hover:bg-chalk/10 sm:w-auto"
+                >
+                  Call the shop
+                </a>
+              )}
+            </div>
+
+            {/* Address and phone: present, deliberately quiet. */}
+            {(addressLine || shop.phone) && (
+              <p className="mt-8 text-[13px] leading-relaxed text-chalk/50">
+                {addressLine}
+                {addressLine && shop.phone && <span className="mx-2 text-chalk/25">·</span>}
+                {shop.phone && <span className="font-mono">{shop.phone}</span>}
+              </p>
             )}
           </div>
         </div>
       </header>
 
-      {/* ----------------------------- BARBERS ---------------------------- */}
+      {/* ================= BARBERS ================= */}
       {staff.length > 0 && (
-        <section className="px-6 py-12 sm:py-16">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="font-display text-3xl">Our barbers</h2>
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="section bg-white">
+          <div className="container-page">
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">The team</p>
+                <h2 className="mt-1">Our barbers</h2>
+              </div>
+              <p className="hidden text-sm text-steel sm:block">
+                Pick your barber, or let us choose.
+              </p>
+            </div>
+
+            {/* 1 / 2 / 3 columns. */}
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {staff.map((s) => {
                 const photo = assetUrl(s.photo_url);
                 return (
-                  <article key={s.id} className="card overflow-hidden">
+                  <Link
+                    key={s.id}
+                    to={`${bookHref}?staff=${s.id}`}
+                    className="card-interactive group flex flex-col items-center p-6 text-center"
+                  >
                     {photo ? (
-                      <img src={photo} alt={s.name} className="h-56 w-full object-cover" />
+                      <img
+                        src={photo}
+                        alt={s.name}
+                        loading="lazy"
+                        className="avatar h-28 w-28 ring-2 ring-brass/20 transition-all duration-200 group-hover:ring-4 group-hover:ring-brass/40"
+                      />
                     ) : (
-                      <div className="flex h-56 w-full items-center justify-center bg-enamel/10 font-display text-5xl text-enamel/40">
+                      <span className="avatar flex h-28 w-28 items-center justify-center bg-ink/5 font-display text-4xl text-ink/30 ring-2 ring-brass/20 transition-all duration-200 group-hover:ring-4 group-hover:ring-brass/40">
                         {s.name.charAt(0)}
-                      </div>
+                      </span>
                     )}
-                    <div className="p-4">
-                      <h3 className="font-display text-xl">{s.name}</h3>
-                      {/* FIXED: this used to print the hardcoded string
-                          "Professional barber" for every barber, ignoring
-                          the bio the owner had typed in. */}
-                      {s.bio && <p className="mt-1 text-sm leading-relaxed text-steel">{s.bio}</p>}
-                      <Link
-                        to={`${bookHref}?staff=${s.id}`}
-                        className="mt-3 inline-block text-sm underline underline-offset-4"
-                      >
-                        Book with {s.name.split(' ')[0]}
-                      </Link>
-                    </div>
-                  </article>
+
+                    <h3 className="mt-5">{s.name}</h3>
+
+                    {s.bio && (
+                      <p className="clamp-4 mt-2 text-[15px] leading-relaxed text-steel">{s.bio}</p>
+                    )}
+
+                    <span className="mt-5 text-sm font-medium text-brass-dark transition-colors group-hover:text-brass">
+                      Book with {s.name.split(' ')[0]} →
+                    </span>
+                  </Link>
                 );
               })}
             </div>
@@ -142,46 +221,30 @@ export default function ShopSite() {
         </section>
       )}
 
-      {/* ---------------------------- PRICE LIST -------------------------- */}
-      {services.length > 0 && (
-        <section className="bg-chalk px-6 py-12 sm:py-16">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="font-display text-3xl">Services &amp; prices</h2>
-            <ul className="mt-8 divide-y divide-steel/20">
-              {services.map((s) => (
-                <li key={s.id} className="flex items-start justify-between gap-4 py-4">
-                  <div>
-                    <h3 className="font-medium">{s.name}</h3>
-                    {s.description && <p className="mt-0.5 text-sm text-steel">{s.description}</p>}
-                    <p className="mt-0.5 font-mono text-xs text-steel">
-                      {duration(s.duration_minutes)}
-                    </p>
-                  </div>
-                  <p className="shrink-0 font-display text-xl text-ink">{money(s.price_pence)}</p>
-                </li>
-              ))}
-            </ul>
-            <Link to={bookHref} className="btn-primary mt-8">Book an appointment</Link>
-          </div>
-        </section>
-      )}
+      {/* ================= SERVICES ================= */}
+      {services.length > 0 && <ServicesSection services={services} bookHref={bookHref} />}
 
-      {/* ----------------------------- GALLERY ---------------------------- */}
+      {/* ================= GALLERY ================= */}
       {portfolio.length > 0 && (
-        <section className="px-6 py-12 sm:py-16">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="font-display text-3xl">Recent work</h2>
-            <div className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <section className="section bg-white">
+          <div className="container-page">
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">Gallery</p>
+                <h2 className="mt-1">Recent work</h2>
+              </div>
+            </div>
+            <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {portfolio.map((p) => (
-                <figure key={p.id} className="group relative overflow-hidden">
+                <figure key={p.id} className="group relative overflow-hidden rounded-lg shadow-card">
                   <img
                     src={assetUrl(p.photo_url)}
                     alt={p.caption ?? ''}
                     loading="lazy"
-                    className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   {p.caption && (
-                    <figcaption className="absolute inset-x-0 bottom-0 bg-ink/70 px-2 py-1 text-xs text-chalk">
+                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900/90 to-transparent px-3 pb-2 pt-8 text-[13px] text-chalk opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                       {p.caption}
                     </figcaption>
                   )}
@@ -192,45 +255,83 @@ export default function ShopSite() {
         </section>
       )}
 
-      {/* ----------------------------- REVIEWS ---------------------------- */}
-      <Reviews data={reviews} />
+      {/* ================= REVIEWS ================= */}
+      {/* Owner-written first, Google second, nothing at all third. */}
+      <ReviewsCarousel custom={customReviews} google={reviews} shopName={shop.shop_name} />
 
-      {/* ------------------------------ HOURS ----------------------------- */}
+      {/* ================= HOURS ================= */}
       {hours.length > 0 && (
-        <section className="px-6 py-12 sm:py-16">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="font-display text-3xl">Opening hours</h2>
-            <div className="mt-8 grid gap-x-10 gap-y-1 sm:grid-cols-2">
-              {/* Monday first — nobody reads a week starting on Sunday.
-                  FIXED: times were printed raw as "09:00:00". */}
-              {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
-                const h = hours.find((x) => x.day_of_week === dow);
-                return (
-                  <div key={dow} className="flex justify-between border-b border-steel/15 py-2.5">
-                    <span className="font-medium">{DAY_NAMES[dow]}</span>
-                    <span className="text-steel">
-                      {h ? hoursLabel(h) : 'Closed'}
-                    </span>
-                  </div>
-                );
-              })}
+        <section className="section bg-chalk">
+          <div className="container-page">
+            <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr]">
+              <div>
+                <p className="eyebrow">Visit</p>
+                <h2 className="mt-1">Opening hours</h2>
+                {addressLine && (
+                  <p className="lede mt-4">{addressLine}</p>
+                )}
+                {shop.phone && (
+                  <p className="mt-3">
+                    <a href={`tel:${shop.phone}`} className="link font-mono text-ink">{shop.phone}</a>
+                  </p>
+                )}
+                <Link to={bookHref} className="btn-ink mt-8 w-full sm:w-auto">
+                  Book an appointment
+                </Link>
+              </div>
+
+              <div className="card overflow-hidden">
+                <table className="table-striped w-full text-left">
+                  <tbody>
+                    {/* Monday first — nobody reads a week starting Sunday. */}
+                    {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
+                      const h = hours.find((x) => x.day_of_week === dow);
+                      const closed = !h || h.is_closed;
+                      const isToday = dow === new Date().getDay();
+                      return (
+                        <tr key={dow} className={isToday ? 'font-medium' : ''}>
+                          <th scope="row" className="px-5 py-3.5 font-normal">
+                            <span className={isToday ? 'font-medium text-ink' : 'text-ink'}>
+                              {DAY_NAMES[dow]}
+                            </span>
+                            {isToday && <span className="badge-brass ml-2 text-[11px]">Today</span>}
+                          </th>
+                          <td className={`px-5 py-3.5 text-right font-mono text-[15px] ${closed ? 'text-steel-light' : 'text-brass-dark'}`}>
+                            {h ? hoursLabel(h) : 'Closed'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* ------------------------------- FAQ ------------------------------ */}
+      {/* ================= FAQ ================= */}
       {faqs.length > 0 && (
-        <section className="bg-chalk px-6 py-12 sm:py-16">
-          <div className="mx-auto max-w-5xl">
-            <h2 className="font-display text-3xl">Good to know</h2>
+        <section className="section bg-white">
+          <div className="container-page max-w-3xl">
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">Questions</p>
+                <h2 className="mt-1">Good to know</h2>
+              </div>
+            </div>
             <div className="mt-8 space-y-3">
-              {/* FIXED: keyed on f.id, which the API never returned. It
-                  does now, and the index is a fallback either way. */}
               {faqs.map((f, i) => (
-                <details key={f.id ?? i} className="border-l-2 border-brass bg-white p-4">
-                  <summary className="cursor-pointer font-medium">{f.question}</summary>
-                  <p className="mt-2 text-sm leading-relaxed text-steel">{f.answer}</p>
+                <details key={f.id ?? i} className="card group overflow-hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium transition-colors hover:bg-chalk-light">
+                    {f.question}
+                    <span className="shrink-0 text-brass transition-transform duration-200 group-open:rotate-45" aria-hidden="true">
+                      +
+                    </span>
+                  </summary>
+                  <p className="border-t border-steel/10 px-5 py-4 leading-relaxed text-steel">
+                    {f.answer}
+                  </p>
                 </details>
               ))}
             </div>
@@ -238,52 +339,171 @@ export default function ShopSite() {
         </section>
       )}
 
-      {/* ------------------------------ FOOTER ---------------------------- */}
-      <footer className="bg-ink px-6 py-12 text-chalk">
-        <div className="mx-auto grid max-w-5xl gap-8 sm:grid-cols-2">
-          <div>
-            <h2 className="font-display text-3xl">Ready for a cut?</h2>
-            <Link to={bookHref} className="btn-brass mt-4">Book your cut now</Link>
+      {/* ================= CTA + FOOTER ================= */}
+      <footer className="bg-ink text-chalk">
+        <div className="container-page border-b border-chalk/10 px-6 py-16 text-center">
+          <h2 className="text-brass">Ready for a cut?</h2>
+          <p className="mx-auto mt-3 max-w-md text-chalk/70">
+            Book online in under a minute. No account, no deposit.
+          </p>
+          <Link to={bookHref} className="btn-primary mt-8 w-full sm:w-auto sm:px-12">
+            Book now
+          </Link>
+        </div>
+
+        <div className="container-page px-6 py-12">
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="label text-brass">Where</p>
+              <p className="mt-3 text-sm leading-relaxed text-chalk/70">
+                {addressLine || 'Address coming soon'}
+              </p>
+            </div>
+
+            <div>
+              <p className="label text-brass">Contact</p>
+              {shop.phone && (
+                <p className="mt-3 text-sm">
+                  <a href={`tel:${shop.phone}`} className="font-mono text-chalk/70 hover:text-chalk">
+                    {shop.phone}
+                  </a>
+                </p>
+              )}
+              {shop.public_email && (
+                <p className="mt-1.5 text-sm">
+                  <a href={`mailto:${shop.public_email}`} className="break-all text-chalk/70 hover:text-chalk">
+                    {shop.public_email}
+                  </a>
+                </p>
+              )}
+              {!shop.phone && !shop.public_email && (
+                <p className="mt-3 text-sm text-chalk/40">—</p>
+              )}
+            </div>
+
+            <div>
+              <p className="label text-brass">Hours</p>
+              <ul className="mt-3 space-y-1 text-sm text-chalk/70">
+                {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
+                  const h = hours.find((x) => x.day_of_week === dow);
+                  return (
+                    <li key={dow} className="flex justify-between gap-4">
+                      <span>{DAY_NAMES[dow].slice(0, 3)}</span>
+                      <span className="font-mono text-[13px]">{h ? hoursLabel(h) : 'Closed'}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div>
+              <p className="label text-brass">Follow</p>
+              {shop.instagram_url ? (
+                <p className="mt-3">
+                  <a
+                    href={shop.instagram_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm text-chalk/70 hover:text-chalk"
+                  >
+                    Instagram ↗
+                  </a>
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-chalk/40">—</p>
+              )}
+              <Link to={bookHref} className="btn-ghost mt-5 w-full border-chalk/25 bg-transparent text-chalk hover:border-chalk hover:bg-chalk/10">
+                Book now
+              </Link>
+            </div>
           </div>
-          <div className="text-sm text-chalk/70">
-            <p className="font-display text-xl text-chalk">{shop.shop_name}</p>
-            {addressLine && <p className="mt-2">{addressLine}</p>}
-            {shop.phone && (
-              <p className="mt-1">
-                <a href={`tel:${shop.phone}`} className="font-mono underline underline-offset-4">
-                  {shop.phone}
-                </a>
-              </p>
-            )}
-            {shop.public_email && (
-              <p className="mt-1">
-                <a href={`mailto:${shop.public_email}`} className="underline underline-offset-4">
-                  {shop.public_email}
-                </a>
-              </p>
-            )}
-            {shop.instagram_url && (
-              <p className="mt-3">
-                <a href={shop.instagram_url} target="_blank" rel="noreferrer"
-                  className="underline underline-offset-4">
-                  Instagram ↗
-                </a>
-              </p>
-            )}
-            {/* Today's hours at the bottom answers the most common
-                question a visitor has on a phone at 5pm. */}
-            {hours.length > 0 && (
-              <p className="mt-4 text-xs text-chalk/50">
-                Today: {(() => {
-                  const h = hours.find((x) => x.day_of_week === new Date().getDay());
-                  if (!h || h.is_closed) return 'Closed';
-                  return `${prettyTime(h.open_time)} – ${prettyTime(h.close_time)}`;
-                })()}
-              </p>
-            )}
-          </div>
+
+          <p className="mt-12 border-t border-chalk/10 pt-6 text-center text-[13px] text-chalk/40">
+            © {new Date().getFullYear()} {shop.shop_name}. All rights reserved.
+          </p>
         </div>
       </footer>
     </div>
+  );
+}
+
+/**
+ * SERVICES — table above 640px, cards below.
+ *
+ * Rendering both and toggling with `hidden sm:block` duplicates the
+ * markup, but the alternative is a table that either scrolls sideways
+ * or squashes the price into two lines on a phone. Neither of those
+ * looks like a business worth booking with.
+ */
+function ServicesSection({ services, bookHref }: { services: Service[]; bookHref: string }) {
+  return (
+    <section className="section bg-chalk">
+      <div className="container-page">
+        <div className="section-head">
+          <div>
+            <p className="eyebrow">Price list</p>
+            <h2 className="mt-1">Services &amp; prices</h2>
+          </div>
+          <Link to={bookHref} className="link hidden text-sm sm:block">
+            Book any of these →
+          </Link>
+        </div>
+
+        {/* ---- desktop / tablet: striped table ---- */}
+        <div className="card mt-10 hidden overflow-hidden sm:block">
+          <table className="table-striped w-full text-left">
+            <thead>
+              <tr className="border-b border-steel/15 bg-white">
+                <th scope="col" className="label px-6 py-3">Service</th>
+                <th scope="col" className="label px-6 py-3 text-right">Duration</th>
+                <th scope="col" className="label px-6 py-3 text-right">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.map((s) => (
+                <tr key={s.id}>
+                  <th scope="row" className="px-6 py-4 text-left font-normal">
+                    <span className="block font-medium text-ink">{s.name}</span>
+                    {s.description && (
+                      <span className="mt-0.5 block text-[15px] text-steel">{s.description}</span>
+                    )}
+                  </th>
+                  <td className="whitespace-nowrap px-6 py-4 text-right font-mono text-[15px] text-steel">
+                    {duration(s.duration_minutes)}
+                  </td>
+                  <td className="whitespace-nowrap px-6 py-4 text-right font-display text-xl text-brass-dark">
+                    {money(s.price_pence)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* ---- mobile: one card per service ---- */}
+        <div className="mt-8 space-y-3 sm:hidden">
+          {services.map((s) => (
+            <div key={s.id} className="card p-4">
+              <div className="flex items-start justify-between gap-4">
+                <h3 className="text-[17px] font-medium">{s.name}</h3>
+                <span className="shrink-0 font-display text-xl text-brass-dark">
+                  {money(s.price_pence)}
+                </span>
+              </div>
+              {s.description && (
+                <p className="mt-1 text-[15px] leading-relaxed text-steel">{s.description}</p>
+              )}
+              <p className="mt-2 font-mono text-[13px] text-steel-light">
+                {duration(s.duration_minutes)}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <Link to={bookHref} className="btn-primary mt-8 w-full sm:hidden">
+          Book an appointment
+        </Link>
+      </div>
+    </section>
   );
 }

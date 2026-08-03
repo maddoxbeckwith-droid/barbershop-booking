@@ -6,7 +6,17 @@
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
     "strict": true,
-    "noEmit": true
+    /* FIXED: this file had `"noEmit": true` alongside `"composite": true`.
+       TypeScript rejects that combination outright —
+         TS5069: Option 'tsBuildInfoFile' cannot be specified without
+                 specifying option 'incremental' or 'composite'
+         TS6304: Composite projects may not disable emit
+       A composite project must be able to emit its .tsbuildinfo. Since
+       this project only ever type-checks vite.config.ts, emitDeclarationOnly
+       gives tsc something legal to do while producing no JS. */
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "outDir": "./node_modules/.tmp/tsconfig-node"
   },
   "include": ["vite.config.ts"]
 }
