@@ -222,6 +222,22 @@ const server = app.listen(PORT, async () => {
     } else {
       console.log(`Database "${rows[0].db}" looks set up.`);
     }
+
+    // Registration state, printed every boot. Silent misconfiguration
+    // here means either nobody can create a shop, or everybody can.
+    const { adminConfig } = authRoutes;
+    if (adminConfig?.enabled) {
+      console.log(`Registration: invite-only (${adminConfig.adminCount} admin address(es)).`);
+    } else {
+      console.error('');
+      console.error('  ####################################################');
+      console.error('  #  REGISTRATION IS DISABLED — nobody can create a shop.');
+      console.error('  #  Set both of these in .env:');
+      console.error('  #    ADMIN_EMAILS=you@example.com,them@example.com');
+      console.error('  #    ADMIN_REGISTRATION_PASSWORD=<long random string>');
+      console.error('  ####################################################');
+      console.error('');
+    }
   } catch (err) {
     console.error('');
     console.error('  ####################################################');

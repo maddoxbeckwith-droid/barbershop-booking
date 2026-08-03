@@ -115,14 +115,53 @@ echo "$DBH" | grep -q '"ok":true' && ok "GET /health/db (API can really read the
 echo ""
 echo "3. Owner registration"
 # -------------------------------------------------------------
+# Registration is invite-only now, so the suite has to authenticate as
+# an admin. Read the same values the API reads, straight from .env.
+envval() { grep -E "^$1=" .env | head -1 | cut -d= -f2- | tr -d '"'"'"'\r'; }
+ADMIN_EMAIL=$(envval ADMIN_EMAILS | cut -d, -f1)
+ADMIN_PW=$(envval ADMIN_REGISTRATION_PASSWORD)
+
+if [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PW" ]; then
+  bad "ADMIN_EMAILS / ADMIN_REGISTRATION_PASSWORD not set in .env"
+  red ""
+  red "  Registration is invite-only and fails closed, so nothing below"
+  red "  this line can pass. Add to .env:"
+  red ""
+  red "    ADMIN_EMAILS=you@example.com,them@example.com"
+  red "    ADMIN_REGISTRATION_PASSWORD=\$(openssl rand -base64 24)"
+  red ""
+  exit 1
+fi
+ok "admin credentials found in .env ($ADMIN_EMAIL)"
+
 SLUG="testshop-$RANDOM"
 EMAIL="test-$RANDOM@test.com"
+
+# ---- the three cases from the brief ----
+NOTADMIN=$(curl -s -o /tmp/na.json -w '%{http_code}' -X POST "$API/api/auth/owner/register" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"nobody-$RANDOM@test.com\",\"password\":\"test12345\",\"shopName\":\"Nope\",\"slug\":\"nope-$RANDOM\",\"adminEmail\":\"stranger@test.com\",\"adminPassword\":\"$ADMIN_PW\"}")
+[ "$NOTADMIN" = "403" ] && ok "non-admin email rejected (403)" || bad "non-admin email -> $NOTADMIN, expected 403"
+grep -q 'invite-only' /tmp/na.json && ok "  message says invite-only" || bad "  wrong message: $(cat /tmp/na.json)"
+
+WRONGPW=$(curl -s -o /tmp/wp.json -w '%{http_code}' -X POST "$API/api/auth/owner/register" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"nobody-$RANDOM@test.com\",\"password\":\"test12345\",\"shopName\":\"Nope\",\"slug\":\"nope2-$RANDOM\",\"adminEmail\":\"$ADMIN_EMAIL\",\"adminPassword\":\"definitely-not-it\"}")
+[ "$WRONGPW" = "403" ] && ok "admin email + wrong password rejected (403)" || bad "wrong admin password -> $WRONGPW, expected 403"
+grep -q 'Invalid admin password' /tmp/wp.json && ok "  message says invalid admin password" || bad "  wrong message: $(cat /tmp/wp.json)"
+
+NOPW=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/owner/register" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"nobody-$RANDOM@test.com\",\"password\":\"test12345\",\"shopName\":\"Nope\",\"slug\":\"nope3-$RANDOM\"}")
+[ "$NOPW" = "403" ] && ok "no admin credentials at all rejected (403)" || bad "missing admin creds -> $NOPW, expected 403"
+
+# ---- the happy path ----
 REG=$(curl -s -X POST "$API/api/auth/owner/register" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"$EMAIL\",\"password\":\"test12345\",\"shopName\":\"Test Shop\",\"slug\":\"$SLUG\"}")
+  -d "{\"email\":\"$EMAIL\",\"password\":\"test12345\",\"shopName\":\"Test Shop\",\"slug\":\"$SLUG\",\"adminEmail\":\"$ADMIN_EMAIL\",\"adminPassword\":\"$ADMIN_PW\"}")
 TOKEN=$(echo "$REG" | json token)
 if [ -n "$TOKEN" ]; then
-  ok "registered $SLUG"
+  ok "admin email + correct password created $SLUG"
   ok "register returns a JWT"
 else
   bad "registration failed: $REG"
@@ -136,14 +175,24 @@ else
   exit 1
 fi
 
+# A SECOND shop under the same admin. This is the case that would have
+# been impossible if the gate checked the owner email — owners.email is
+# UNIQUE, so admin-email-as-owner-email caps you at one shop each.
+SLUG2="testshop2-$RANDOM"
+REG2=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/owner/register" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"client2-$RANDOM@test.com\",\"password\":\"test12345\",\"shopName\":\"Second Shop\",\"slug\":\"$SLUG2\",\"adminEmail\":\"$ADMIN_EMAIL\",\"adminPassword\":\"$ADMIN_PW\"}")
+[ "$REG2" = "201" ] && ok "same admin can create a SECOND shop for another client" \
+  || bad "second shop -> $REG2, expected 201 (owner email must differ from admin email)"
+
 DUP=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/owner/register" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"$EMAIL\",\"password\":\"test12345\",\"shopName\":\"Dup\",\"slug\":\"$SLUG\"}")
+  -d "{\"email\":\"$EMAIL\",\"password\":\"test12345\",\"shopName\":\"Dup\",\"slug\":\"$SLUG\",\"adminEmail\":\"$ADMIN_EMAIL\",\"adminPassword\":\"$ADMIN_PW\"}")
 [ "$DUP" = "409" ] && ok "duplicate slug rejected (409)" || bad "duplicate slug returned $DUP, expected 409"
 
 WEAK=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/owner/register" \
   -H "Content-Type: application/json" \
-  -d '{"email":"x@y.com","password":"short","shopName":"X","slug":"weak-test"}')
+  -d "{\"email\":\"x-$RANDOM@y.com\",\"password\":\"short\",\"shopName\":\"X\",\"slug\":\"weak-$RANDOM\",\"adminEmail\":\"$ADMIN_EMAIL\",\"adminPassword\":\"$ADMIN_PW\"}")
 [ "$WEAK" = "400" ] && ok "short password rejected (400)" || bad "short password returned $WEAK, expected 400"
 
 # -------------------------------------------------------------
