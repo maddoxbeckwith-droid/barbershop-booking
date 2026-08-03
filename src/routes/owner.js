@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { query } = require('../db');
 const { requireOwner } = require('../middleware/auth');
+const { uploader, publicPath } = require('../middleware/upload');
 
 const router = express.Router();
 router.use(requireOwner);   // every route below is tenant-scoped by token
@@ -11,6 +12,7 @@ router.use(requireOwner);   // every route below is tenant-scoped by token
 router.get('/shop', async (req, res, next) => {
   try {
     const { rows } = await query('SELECT * FROM tenants WHERE id = $1', [req.tenantId]);
+    if (!rows[0]) return res.status(404).json({ error: 'Shop not found' });
     const { staff_password_hash, ...shop } = rows[0];
     res.json({ shop, staffPasswordSet: Boolean(staff_password_hash) });
   } catch (err) { next(err); }
@@ -20,7 +22,12 @@ router.patch('/shop', async (req, res, next) => {
   const allowed = ['shop_name','logo_url','hero_image_url','about_text','address_line1',
                    'address_line2','city','postcode','phone','public_email',
                    'brand_colour','instagram_url','timezone','google_place_id'];
-  const updates = Object.entries(req.body).filter(([k]) => allowed.includes(k));
+  // Empty strings become NULL — otherwise the public page renders a
+  // stray comma where an address line used to be.
+  const updates = Object.entries(req.body || {})
+    .filter(([k]) => allowed.includes(k))
+    .map(([k, v]) => [k, typeof v === 'string' && v.trim() === '' ? null : v]);
+
   if (!updates.length) return res.status(400).json({ error: 'Nothing to update' });
 
   const set = updates.map(([k], i) => `${k} = $${i + 2}`).join(', ');
@@ -29,13 +36,14 @@ router.patch('/shop', async (req, res, next) => {
       `UPDATE tenants SET ${set} WHERE id = $1 RETURNING *`,
       [req.tenantId, ...updates.map(([, v]) => v)]
     );
-    res.json({ shop: rows[0] });
+    const { staff_password_hash, ...shop } = rows[0];
+    res.json({ shop });
   } catch (err) { next(err); }
 });
 
 /** Set the shared staff password. */
 router.put('/staff-password', async (req, res, next) => {
-  const { password } = req.body;
+  const { password } = req.body || {};
   if (!password || password.length < 6) {
     return res.status(400).json({ error: 'Staff password must be at least 6 characters' });
   }
@@ -46,6 +54,88 @@ router.put('/staff-password', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ---------------- IMAGE UPLOADS (PHASE 2) ----------------
+//
+// All three endpoints take multipart/form-data with a single field
+// named `file` (portfolio takes `files`, up to 10). They write to disk,
+// store the RELATIVE path in the database, and return the same path so
+// the frontend can show the image immediately without a refetch.
+//
+// requireOwner runs before multer (router.use above), so req.tenantId is
+// already populated by the time the filename callback fires.
+//
+// NEEDS TESTING (all three): upload an image, confirm 201 + a `url`
+// like /uploads/logos/xxxx.jpg, confirm the file exists on disk under
+// public/uploads/, and confirm it renders in the browser.
+
+/** POST /api/owner/upload/logo — field name: file */
+router.post('/upload/logo', uploader('logos').single('file'), async (req, res, next) => {
+  if (!req.file) return res.status(400).json({ error: 'No image received' });
+  try {
+    const url = publicPath('logos', req.file.filename);
+    await query('UPDATE tenants SET logo_url = $1 WHERE id = $2', [url, req.tenantId]);
+    res.status(201).json({ url });
+  } catch (err) { next(err); }
+});
+
+/** POST /api/owner/upload/hero — field name: file */
+router.post('/upload/hero', uploader('hero').single('file'), async (req, res, next) => {
+  if (!req.file) return res.status(400).json({ error: 'No image received' });
+  try {
+    const url = publicPath('hero', req.file.filename);
+    await query('UPDATE tenants SET hero_image_url = $1 WHERE id = $2', [url, req.tenantId]);
+    res.status(201).json({ url });
+  } catch (err) { next(err); }
+});
+
+/** POST /api/owner/upload/staff/:id — field name: file */
+router.post('/upload/staff/:id', uploader('staff').single('file'), async (req, res, next) => {
+  if (!req.file) return res.status(400).json({ error: 'No image received' });
+  try {
+    const url = publicPath('staff', req.file.filename);
+    const { rows } = await query(
+      'UPDATE staff SET photo_url = $1 WHERE id = $2 AND tenant_id = $3 RETURNING id, photo_url',
+      [url, req.params.id, req.tenantId]
+    );
+    // Tenant check matters: without it, owner A could point owner B's
+    // barber at their own upload.
+    if (!rows[0]) return res.status(404).json({ error: 'Barber not found' });
+    res.status(201).json({ url, staff: rows[0] });
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Barber not found' });
+    next(err);
+  }
+});
+
+/**
+ * POST /api/owner/upload/portfolio — field name: files (multiple)
+ * Optional text fields alongside: staffId, caption
+ */
+router.post('/upload/portfolio', uploader('portfolio').array('files', 10), async (req, res, next) => {
+  const files = req.files || [];
+  if (files.length === 0) return res.status(400).json({ error: 'No images received' });
+
+  const staffId = req.body.staffId && req.body.staffId !== '' ? req.body.staffId : null;
+  const caption = req.body.caption && req.body.caption !== '' ? req.body.caption : null;
+
+  try {
+    const created = [];
+    for (const f of files) {
+      const url = publicPath('portfolio', f.filename);
+      const { rows } = await query(
+        `INSERT INTO portfolio_photos (tenant_id, staff_id, photo_url, caption)
+         VALUES ($1,$2,$3,$4) RETURNING *`,
+        [req.tenantId, staffId, url, caption]
+      );
+      created.push(rows[0]);
+    }
+    res.status(201).json({ photos: created });
+  } catch (err) {
+    if (err.code === '23503') return res.status(400).json({ error: 'That barber no longer exists' });
+    next(err);
+  }
+});
+
 // ---------------- STAFF ----------------
 
 router.get('/staff', async (req, res, next) => {
@@ -54,7 +144,7 @@ router.get('/staff', async (req, res, next) => {
       `SELECT s.*,
         COALESCE(json_agg(json_build_object(
           'dayOfWeek', a.day_of_week, 'startTime', a.start_time, 'endTime', a.end_time
-        )) FILTER (WHERE a.id IS NOT NULL), '[]') AS availability
+        ) ORDER BY a.day_of_week, a.start_time) FILTER (WHERE a.id IS NOT NULL), '[]') AS availability
        FROM staff s
        LEFT JOIN staff_availability a ON a.staff_id = s.id
        WHERE s.tenant_id = $1 AND s.is_active
@@ -66,13 +156,13 @@ router.get('/staff', async (req, res, next) => {
 });
 
 router.post('/staff', async (req, res, next) => {
-  const { name, bio, photoUrl, email, phone } = req.body;
-  if (!name) return res.status(400).json({ error: 'Name is required' });
+  const { name, bio, photoUrl, email, phone } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Name is required' });
   try {
     const { rows } = await query(
       `INSERT INTO staff (tenant_id, name, bio, photo_url, email, phone)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [req.tenantId, name, bio || null, photoUrl || null, email || null, phone || null]
+      [req.tenantId, String(name).trim(), bio || null, photoUrl || null, email || null, phone || null]
     );
     res.status(201).json({ staff: rows[0] });
   } catch (err) { next(err); }
@@ -80,7 +170,9 @@ router.post('/staff', async (req, res, next) => {
 
 router.patch('/staff/:id', async (req, res, next) => {
   const allowed = ['name','bio','photo_url','email','phone','display_order'];
-  const updates = Object.entries(req.body).filter(([k]) => allowed.includes(k));
+  const updates = Object.entries(req.body || {})
+    .filter(([k]) => allowed.includes(k))
+    .map(([k, v]) => [k, typeof v === 'string' && v.trim() === '' ? null : v]);
   if (!updates.length) return res.status(400).json({ error: 'Nothing to update' });
   const set = updates.map(([k], i) => `${k} = $${i + 3}`).join(', ');
   try {
@@ -90,7 +182,10 @@ router.patch('/staff/:id', async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Barber not found' });
     res.json({ staff: rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Barber not found' });
+    next(err);
+  }
 });
 
 /** Soft delete — keeps past bookings intact. */
@@ -108,19 +203,48 @@ router.delete('/staff/:id', async (req, res, next) => {
         upcomingBookings: future[0].n,
       });
     }
-    await query(
-      'UPDATE staff SET is_active = FALSE WHERE id = $1 AND tenant_id = $2',
+    const { rows } = await query(
+      'UPDATE staff SET is_active = FALSE WHERE id = $1 AND tenant_id = $2 RETURNING id',
       [req.params.id, req.tenantId]
     );
+    if (!rows[0]) return res.status(404).json({ error: 'Barber not found' });
     res.json({ deleted: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Barber not found' });
+    next(err);
+  }
 });
 
 /** Replace a barber's weekly rota in one call. */
 router.put('/staff/:id/availability', async (req, res, next) => {
-  const { availability } = req.body; // [{dayOfWeek, startTime, endTime}, ...]
-  if (!Array.isArray(availability)) return res.status(400).json({ error: 'availability must be an array' });
+  const { availability } = req.body || {}; // [{dayOfWeek, startTime, endTime}, ...]
+  if (!Array.isArray(availability)) {
+    return res.status(400).json({ error: 'availability must be an array' });
+  }
+
+  // Validate BEFORE deleting. The old version deleted the rota first,
+  // so one malformed row wiped a barber's whole week and left it empty.
+  for (const a of availability) {
+    const ok =
+      Number.isInteger(a.dayOfWeek) && a.dayOfWeek >= 0 && a.dayOfWeek <= 6 &&
+      /^\d{2}:\d{2}(:\d{2})?$/.test(String(a.startTime)) &&
+      /^\d{2}:\d{2}(:\d{2})?$/.test(String(a.endTime)) &&
+      String(a.endTime) > String(a.startTime);
+    if (!ok) {
+      return res.status(400).json({
+        error: 'Each working day needs a start time earlier than its finish time.',
+      });
+    }
+  }
+
   try {
+    // Confirm the barber belongs to this tenant before touching anything.
+    const { rows: owned } = await query(
+      'SELECT id FROM staff WHERE id = $1 AND tenant_id = $2',
+      [req.params.id, req.tenantId]
+    );
+    if (!owned[0]) return res.status(404).json({ error: 'Barber not found' });
+
     await query(
       'DELETE FROM staff_availability WHERE staff_id = $1 AND tenant_id = $2',
       [req.params.id, req.tenantId]
@@ -133,7 +257,10 @@ router.put('/staff/:id/availability', async (req, res, next) => {
       );
     }
     res.json({ updated: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Barber not found' });
+    next(err);
+  }
 });
 
 // ---------------- SERVICES ----------------
@@ -150,15 +277,23 @@ router.get('/services', async (req, res, next) => {
 });
 
 router.post('/services', async (req, res, next) => {
-  const { name, description, durationMinutes, pricePence } = req.body;
+  const { name, description, durationMinutes, pricePence } = req.body || {};
   if (!name || !durationMinutes || pricePence == null) {
     return res.status(400).json({ error: 'Name, duration and price are required' });
+  }
+  const dur = Number(durationMinutes);
+  const price = Number(pricePence);
+  if (!Number.isInteger(dur) || dur <= 0 || dur > 480) {
+    return res.status(400).json({ error: 'Duration must be between 1 and 480 minutes' });
+  }
+  if (!Number.isInteger(price) || price < 0) {
+    return res.status(400).json({ error: 'Price must be a whole number of pence' });
   }
   try {
     const { rows } = await query(
       `INSERT INTO services (tenant_id, name, description, duration_minutes, price_pence)
        VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [req.tenantId, name, description || null, durationMinutes, pricePence]
+      [req.tenantId, String(name).trim(), description || null, dur, price]
     );
     res.status(201).json({ service: rows[0] });
   } catch (err) { next(err); }
@@ -166,7 +301,7 @@ router.post('/services', async (req, res, next) => {
 
 router.patch('/services/:id', async (req, res, next) => {
   const allowed = ['name','description','duration_minutes','price_pence','display_order'];
-  const updates = Object.entries(req.body).filter(([k]) => allowed.includes(k));
+  const updates = Object.entries(req.body || {}).filter(([k]) => allowed.includes(k));
   if (!updates.length) return res.status(400).json({ error: 'Nothing to update' });
   const set = updates.map(([k], i) => `${k} = $${i + 3}`).join(', ');
   try {
@@ -176,24 +311,60 @@ router.patch('/services/:id', async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Service not found' });
     res.json({ service: rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Service not found' });
+    next(err);
+  }
 });
 
 router.delete('/services/:id', async (req, res, next) => {
   try {
-    await query(
-      'UPDATE services SET is_active = FALSE WHERE id = $1 AND tenant_id = $2',
+    const { rows } = await query(
+      'UPDATE services SET is_active = FALSE WHERE id = $1 AND tenant_id = $2 RETURNING id',
       [req.params.id, req.tenantId]
     );
+    if (!rows[0]) return res.status(404).json({ error: 'Service not found' });
     res.json({ deleted: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Service not found' });
+    next(err);
+  }
 });
 
 // ---------------- SHOP HOURS ----------------
 
+/**
+ * GET /api/owner/hours — NEW.
+ * HoursManager used to read hours from the PUBLIC endpoint, which meant
+ * a logged-in owner's settings screen depended on the public rate limit
+ * and on the shop being is_active. Owner screens now read owner data.
+ */
+router.get('/hours', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT day_of_week, open_time, close_time, is_closed
+       FROM shop_hours WHERE tenant_id = $1 ORDER BY day_of_week`,
+      [req.tenantId]
+    );
+    res.json({ hours: rows });
+  } catch (err) { next(err); }
+});
+
 router.put('/hours', async (req, res, next) => {
-  const { hours } = req.body; // [{dayOfWeek, openTime, closeTime, isClosed}, ...]
+  const { hours } = req.body || {}; // [{dayOfWeek, openTime, closeTime, isClosed}, ...]
   if (!Array.isArray(hours)) return res.status(400).json({ error: 'hours must be an array' });
+
+  for (const h of hours) {
+    if (!Number.isInteger(h.dayOfWeek) || h.dayOfWeek < 0 || h.dayOfWeek > 6) {
+      return res.status(400).json({ error: 'Invalid day' });
+    }
+    if (!h.isClosed && !(String(h.closeTime) > String(h.openTime))) {
+      // The DB CHECK constraint would reject this anyway, but with a
+      // Postgres error string no barbershop owner can act on.
+      return res.status(400).json({ error: 'Closing time must be after opening time' });
+    }
+  }
+
   try {
     for (const h of hours) {
       await query(
@@ -225,11 +396,14 @@ router.get('/bookings', async (req, res, next) => {
       [req.tenantId, from || null, to || null, staffId || null]
     );
     res.json({ bookings: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(400).json({ error: 'Invalid date or barber filter' });
+    next(err);
+  }
 });
 
 router.patch('/bookings/:id', async (req, res, next) => {
-  const { status } = req.body;
+  const { status } = req.body || {};
   if (!['confirmed','cancelled','completed','no_show'].includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
@@ -240,13 +414,35 @@ router.patch('/bookings/:id', async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });
     res.json({ booking: rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    // Re-confirming a cancelled booking can collide with a slot that was
+    // resold in the meantime. The exclusion constraint catches it.
+    if (err.code === '23P01') {
+      return res.status(409).json({ error: 'That slot has already been rebooked.' });
+    }
+    if (err.code === '22P02') return res.status(404).json({ error: 'Booking not found' });
+    next(err);
+  }
 });
 
 // ---------------- PORTFOLIO ----------------
 
+/** GET /api/owner/portfolio — NEW, so settings doesn't read the public API. */
+router.get('/portfolio', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT id, staff_id, photo_url, caption, display_order
+       FROM portfolio_photos WHERE tenant_id = $1
+       ORDER BY display_order, created_at DESC`,
+      [req.tenantId]
+    );
+    res.json({ portfolio: rows });
+  } catch (err) { next(err); }
+});
+
+/** Kept for pasting an external image URL. Uploads use /upload/portfolio. */
 router.post('/portfolio', async (req, res, next) => {
-  const { staffId, photoUrl, caption } = req.body;
+  const { staffId, photoUrl, caption } = req.body || {};
   if (!photoUrl) return res.status(400).json({ error: 'Photo is required' });
   try {
     const { rows } = await query(
@@ -255,31 +451,62 @@ router.post('/portfolio', async (req, res, next) => {
       [req.tenantId, staffId || null, photoUrl, caption || null]
     );
     res.status(201).json({ photo: rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02' || err.code === '23503') {
+      return res.status(400).json({ error: 'That barber no longer exists' });
+    }
+    next(err);
+  }
 });
 
 router.delete('/portfolio/:id', async (req, res, next) => {
   try {
-    await query('DELETE FROM portfolio_photos WHERE id = $1 AND tenant_id = $2',
-      [req.params.id, req.tenantId]);
+    // NOTE: the file itself is left on disk. Deleting it here would
+    // break any browser cache or email still pointing at it, and disk is
+    // cheap. Add a sweeper later if it ever matters.
+    const { rows } = await query(
+      'DELETE FROM portfolio_photos WHERE id = $1 AND tenant_id = $2 RETURNING id',
+      [req.params.id, req.tenantId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Photo not found' });
     res.json({ deleted: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Photo not found' });
+    next(err);
+  }
 });
 
 // ---------------- FAQ ----------------
 
+/** GET /api/owner/faqs — NEW, same reason as /hours and /portfolio. */
+router.get('/faqs', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      'SELECT id, question, answer, display_order FROM faqs WHERE tenant_id = $1 ORDER BY display_order',
+      [req.tenantId]
+    );
+    res.json({ faqs: rows });
+  } catch (err) { next(err); }
+});
+
 router.put('/faqs', async (req, res, next) => {
-  const { faqs } = req.body;
+  const { faqs } = req.body || {};
   if (!Array.isArray(faqs)) return res.status(400).json({ error: 'faqs must be an array' });
+
+  // Drop blank rows rather than saving empty accordions to the website.
+  const clean = faqs
+    .map((f) => ({ question: String(f.question || '').trim(), answer: String(f.answer || '').trim() }))
+    .filter((f) => f.question && f.answer);
+
   try {
     await query('DELETE FROM faqs WHERE tenant_id = $1', [req.tenantId]);
-    for (const [i, f] of faqs.entries()) {
+    for (const [i, f] of clean.entries()) {
       await query(
         'INSERT INTO faqs (tenant_id, question, answer, display_order) VALUES ($1,$2,$3,$4)',
         [req.tenantId, f.question, f.answer, i]
       );
     }
-    res.json({ updated: true });
+    res.json({ updated: true, saved: clean.length });
   } catch (err) { next(err); }
 });
 
@@ -287,6 +514,12 @@ router.put('/faqs', async (req, res, next) => {
 
 router.get('/summary', async (req, res, next) => {
   try {
+    // date_trunc('week') is Monday-based in Postgres, which matches how
+    // a shop thinks about "this week". CURRENT_DATE is the SERVER's
+    // date; for a UK shop on a UK/UTC server that is right. If you ever
+    // host outside the shop's timezone, switch these to
+    // (starts_at AT TIME ZONE t.timezone)::date.
+    // NEEDS TESTING: book something for today, confirm today_count = 1.
     const { rows } = await query(
       `SELECT
          COUNT(*) FILTER (WHERE starts_at::date = CURRENT_DATE

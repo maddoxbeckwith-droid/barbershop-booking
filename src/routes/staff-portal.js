@@ -5,6 +5,27 @@ const { requireStaff } = require('../middleware/auth');
 const router = express.Router();
 router.use(requireStaff);
 
+/**
+ * GET /api/staff/shop — NEW.
+ *
+ * The diary was rendering times with the BROWSER's timezone. A barber
+ * checking the rota from a holiday in Spain saw every appointment an
+ * hour late. The diary now asks the API which timezone the shop runs
+ * on and formats against that.
+ * NEEDS TESTING: change your machine's timezone to something else and
+ * confirm the diary still shows UK times.
+ */
+router.get('/shop', async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      'SELECT shop_name, slug, timezone FROM tenants WHERE id = $1',
+      [req.tenantId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'Shop not found' });
+    res.json({ shop: rows[0] });
+  } catch (err) { next(err); }
+});
+
 /** GET /api/staff/barbers — who works here (to pick your own diary). */
 router.get('/barbers', async (req, res, next) => {
   try {
@@ -41,12 +62,18 @@ router.get('/diary', async (req, res, next) => {
       [req.tenantId, staffId || null, from, to]
     );
     res.json({ bookings: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    // A stale staff id in localStorage used to produce a 500 here.
+    if (err.code === '22P02') {
+      return res.status(400).json({ error: 'That barber or date range is not valid' });
+    }
+    next(err);
+  }
 });
 
 /** PATCH /api/staff/bookings/:id/status — mark completed / no-show. */
 router.patch('/bookings/:id/status', async (req, res, next) => {
-  const { status } = req.body;
+  const { status } = req.body || {};
   if (!['completed', 'no_show', 'cancelled'].includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
@@ -57,7 +84,10 @@ router.patch('/bookings/:id/status', async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });
     res.json({ booking: rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Booking not found' });
+    next(err);
+  }
 });
 
 module.exports = router;

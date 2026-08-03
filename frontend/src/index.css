@@ -4,15 +4,31 @@
 
 @layer base {
   :root { color-scheme: light; }
+
+  html {
+    /* Stops iOS bumping font sizes when a phone is turned sideways. */
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-chalk text-ink font-sans antialiased;
     margin: 0;
   }
+
+  /* Bodoni Moda is a display face — it needs tight leading at size or
+     headings look like a stack of unrelated lines. */
+  h1, h2, h3 { @apply font-display leading-tight; }
+
   /* Visible keyboard focus everywhere. Non-negotiable. */
   :focus-visible {
     outline: 2px solid theme('colors.brass');
     outline-offset: 2px;
   }
+
+  /* iOS zooms the whole page when it focuses an input under 16px.
+     Setting 16px on touch inputs is the only reliable fix. */
+  input, select, textarea { font-size: 16px; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
@@ -46,16 +62,31 @@
   .label {
     @apply text-[11px] uppercase tracking-[0.18em] text-steel font-medium;
   }
+
+  /* BUTTONS — one base, three variants. Every screen uses these classes
+     and nothing else, so a change here lands everywhere.
+     min-h-[44px] is Apple's minimum tap target; below it people miss. */
   .btn {
-    @apply inline-flex items-center justify-center px-5 py-3 font-medium
+    @apply inline-flex min-h-[44px] items-center justify-center px-5 py-3 font-medium
            transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
   }
   .btn-primary { @apply btn bg-enamel text-chalk hover:bg-moss; }
-  .btn-brass   { @apply btn bg-brass text-ink hover:bg-[#d9ab48]; }
+  .btn-brass   { @apply btn bg-brass text-ink hover:bg-[#D9AB48]; }
   .btn-ghost   { @apply btn border border-steel/40 text-ink hover:border-ink; }
+
   .field {
     @apply w-full border border-steel/40 bg-white px-3 py-2.5 text-[15px]
-           focus:border-enamel focus:outline-none;
+           focus:border-enamel focus:outline-none disabled:bg-chalk;
   }
   .card { @apply border border-steel/25 bg-white; }
+
+  /* line-clamp is core Tailwind from 3.3, but spelling it out here
+     means the review and bio truncation cannot silently stop working
+     if the Tailwind version moves. */
+  .clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 }

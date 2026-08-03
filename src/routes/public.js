@@ -1,4 +1,5 @@
 const express = require('express');
+const { DateTime } = require('luxon');
 const { query, withTransaction } = require('../db');
 const { resolveTenant } = require('../middleware/auth');
 const { getAvailableSlots, getAvailableDays } = require('../services/availability');
@@ -7,10 +8,24 @@ const { getReviews } = require('../services/reviews');
 
 const router = express.Router({ mergeParams: true });
 
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+
 // Everything under /api/shop/:slug/* resolves the tenant first.
 router.use('/:slug', resolveTenant);
 
-/** GET /api/shop/:slug — everything the landing page needs, one call. */
+/**
+ * GET /api/shop/:slug — everything the landing page needs, one call.
+ *
+ * NOTE ON THE "404 BUG": this endpoint was never broken. The frontend
+ * was calling `/shop/:slug` instead of `/api/shop/:slug`, so Express
+ * fell through to the catch-all 404. Fixed in ShopSite.tsx. What HAS
+ * changed here: resolveTenant no longer swallows database errors, and
+ * the response now includes `slug` and `shop_name` even when optional
+ * columns are null, so the page can always render something.
+ *
+ * NEEDS TESTING: curl http://localhost:4000/api/shop/<your-slug>
+ * — expect 200 with keys shop, staff, services, hours, faqs, portfolio, reviews.
+ */
 router.get('/:slug', async (req, res, next) => {
   try {
     const [shop, staff, services, hours, faqs, photos] = await Promise.all([
@@ -38,8 +53,11 @@ router.get('/:slug', async (req, res, next) => {
          FROM shop_hours WHERE tenant_id = $1 ORDER BY day_of_week`,
         [req.tenantId]
       ),
+      // FIXED: the frontend keyed the FAQ list on f.id but this query
+      // never selected it, so every <details> shared key `undefined`
+      // and React reused the wrong DOM node when the list changed.
       query(
-        `SELECT question, answer FROM faqs WHERE tenant_id = $1
+        `SELECT id, question, answer FROM faqs WHERE tenant_id = $1
          ORDER BY display_order`,
         [req.tenantId]
       ),
@@ -50,10 +68,17 @@ router.get('/:slug', async (req, res, next) => {
       ),
     ]);
 
+    if (!shop.rows[0]) return res.status(404).json({ error: 'Shop not found' });
+
     // Reviews are best-effort — a Google outage must not take the
     // whole page down with it.
-    const reviews = await getReviews(req.tenantId, shop.rows[0].google_place_id)
-      .catch(() => null);
+    // NEEDS TESTING: set google_place_id in Shop details, reload the
+    // public page, confirm the reviews block appears. With no key set
+    // this is null and the block hides itself, which is correct.
+    const reviews = await getReviews(req.tenantId, shop.rows[0].google_place_id).catch((err) => {
+      console.error('Reviews unavailable:', err.message);
+      return null;
+    });
 
     res.json({
       shop: shop.rows[0],
@@ -83,7 +108,11 @@ router.get('/:slug/staff/:staffId/services', async (req, res, next) => {
       [req.tenantId, req.params.staffId]
     );
     res.json({ services: rows });
-  } catch (err) { next(err); }
+  } catch (err) {
+    // A non-UUID staffId is a client mistake, not a server fault.
+    if (err.code === '22P02') return res.status(404).json({ error: 'Barber not found' });
+    next(err);
+  }
 });
 
 /** GET /api/shop/:slug/slots?staffId=&serviceId=&date=YYYY-MM-DD */
@@ -104,6 +133,9 @@ router.get('/:slug/slots', async (req, res, next) => {
 router.get('/:slug/days', async (req, res, next) => {
   try {
     const { staffId, serviceId, year, month } = req.query;
+    if (!staffId || !serviceId || !year || !month) {
+      return res.status(400).json({ error: 'staffId, serviceId, year and month are required' });
+    }
     const days = await getAvailableDays({
       tenantId: req.tenantId,
       staffId,
@@ -117,13 +149,38 @@ router.get('/:slug/days', async (req, res, next) => {
 
 /** POST /api/shop/:slug/bookings — create the booking. */
 router.post('/:slug/bookings', async (req, res, next) => {
-  const { staffId, serviceId, startsAt, customerName, customerEmail, customerPhone, notes } = req.body;
+  const {
+    staffId, serviceId, startsAt,
+    customerName, customerEmail, customerPhone, notes,
+  } = req.body || {};
 
+  // ---- validation: fail loudly and specifically, before touching the DB ----
   if (!staffId || !serviceId || !startsAt || !customerName || !customerEmail) {
     return res.status(400).json({ error: 'Missing required booking details' });
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customerEmail)) {
+  if (String(customerName).trim().length < 2) {
+    return res.status(400).json({ error: 'Please enter your name' });
+  }
+  if (String(customerName).length > 120) {
+    return res.status(400).json({ error: 'That name is too long' });
+  }
+  if (!EMAIL_RE.test(String(customerEmail).trim())) {
     return res.status(400).json({ error: 'Please enter a valid email address' });
+  }
+  if (notes && String(notes).length > 1000) {
+    return res.status(400).json({ error: 'Please keep notes under 1000 characters' });
+  }
+
+  const start = DateTime.fromISO(String(startsAt));
+  if (!start.isValid) {
+    return res.status(400).json({ error: 'That start time is not a valid date' });
+  }
+  // EDGE CASE: reject anything in the past outright. The availability
+  // re-check below would also catch it, but this gives a clearer message
+  // and costs nothing.
+  // NEEDS TESTING: POST a booking with startsAt = yesterday, expect 400.
+  if (start < DateTime.now()) {
+    return res.status(400).json({ error: 'That time has already passed. Please pick another.' });
   }
 
   try {
@@ -137,11 +194,23 @@ router.post('/:slug/bookings', async (req, res, next) => {
 
       // Re-check availability inside the transaction. Between the customer
       // seeing the slot and clicking confirm, someone else may have taken it.
-      const date = new Date(startsAt).toISOString().slice(0, 10);
+      //
+      // FIXED — REAL BUG: the date passed to getAvailableSlots was derived
+      // with `new Date(startsAt).toISOString().slice(0,10)`, i.e. the UTC
+      // date. For a shop in Europe/London during BST, a 00:30 booking is
+      // 23:30 UTC the PREVIOUS day, so we looked up the wrong day's slots,
+      // found nothing, and rejected a perfectly valid booking with a 409.
+      // The date must be computed in the SHOP's timezone.
+      // NEEDS TESTING: with the shop timezone set to Europe/London, book
+      // the earliest slot of the day in summer and confirm it succeeds.
+      const tz = req.tenantTimezone || 'Europe/London';
+      const date = start.setZone(tz).toISODate();
+
       const stillFree = await getAvailableSlots({
         tenantId: req.tenantId, staffId, serviceId, date,
       });
-      if (!stillFree.some((s) => new Date(s.startsAt).getTime() === new Date(startsAt).getTime())) {
+      const wanted = start.toMillis();
+      if (!stillFree.some((s) => DateTime.fromISO(s.startsAt).toMillis() === wanted)) {
         const e = new Error('Sorry, that time was just taken. Please pick another.');
         e.status = 409;
         throw e;
@@ -155,22 +224,32 @@ router.post('/:slug/bookings', async (req, res, next) => {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,
                  $8::timestamptz + ($9 || ' minutes')::interval, $10, $11)
          RETURNING *`,
-        [req.tenantId, staffId, serviceId, customerName.trim(), customerEmail.trim().toLowerCase(),
-         customerPhone || null, notes || null, startsAt,
+        [req.tenantId, staffId, serviceId, String(customerName).trim(),
+         String(customerEmail).trim().toLowerCase(),
+         customerPhone ? String(customerPhone).trim() : null,
+         notes ? String(notes).trim() : null,
+         start.toUTC().toISO(),
          svc[0].duration_minutes, svc[0].name, svc[0].price_pence]
       );
       return rows[0];
     });
 
     // Email failure must NOT lose the booking — it's already committed.
-    sendBookingConfirmation(booking).catch(console.error);
-    sendOwnerAlert(booking).catch(console.error);
+    // NEEDS TESTING: make a booking with RESEND_API_KEY blank and confirm
+    // the confirmation email body prints to the API console.
+    sendBookingConfirmation(booking).catch((e) => console.error('Confirmation email failed:', e.message));
+    sendOwnerAlert(booking).catch((e) => console.error('Owner alert email failed:', e.message));
 
     res.status(201).json({ booking });
   } catch (err) {
-    // Postgres exclusion constraint fired = genuine race condition
+    // Postgres exclusion constraint fired = genuine race condition.
+    // NEEDS TESTING: fire two identical bookings at once (see test.sh
+    // step 7) and confirm exactly one 201 and one 409.
     if (err.code === '23P01') {
       return res.status(409).json({ error: 'Sorry, that time was just taken. Please pick another.' });
+    }
+    if (err.code === '22P02') {
+      return res.status(400).json({ error: 'Invalid barber or service' });
     }
     next(err);
   }
@@ -182,7 +261,8 @@ router.get('/:slug/bookings/:token', async (req, res, next) => {
     const { rows } = await query(
       `SELECT b.id, b.customer_name, b.starts_at, b.ends_at, b.status,
               b.service_name_at_booking, b.price_pence_at_booking,
-              s.name AS staff_name, t.shop_name, t.address_line1, t.phone
+              s.name AS staff_name, t.shop_name, t.timezone,
+              t.address_line1, t.city, t.postcode, t.phone
        FROM bookings b
        JOIN staff s ON s.id = b.staff_id
        JOIN tenants t ON t.id = b.tenant_id
@@ -191,7 +271,10 @@ router.get('/:slug/bookings/:token', async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });
     res.json({ booking: rows[0] });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Booking not found' });
+    next(err);
+  }
 });
 
 /** POST /api/shop/:slug/bookings/:token/cancel — customer self-service cancel. */
@@ -205,7 +288,10 @@ router.post('/:slug/bookings/:token/cancel', async (req, res, next) => {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Booking not found or already cancelled' });
     res.json({ cancelled: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err.code === '22P02') return res.status(404).json({ error: 'Booking not found' });
+    next(err);
+  }
 });
 
 module.exports = router;

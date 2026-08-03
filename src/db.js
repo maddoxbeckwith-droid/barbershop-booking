@@ -4,6 +4,15 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
   max: 10,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
+});
+
+// An idle client erroring (e.g. Postgres restarted) emits on the pool.
+// Without this listener Node treats it as an unhandled error and kills
+// the process — the API "randomly dies overnight" bug.
+pool.on('error', (err) => {
+  console.error('Postgres pool error (connection will be recycled):', err.message);
 });
 
 async function query(text, params) {
@@ -20,7 +29,8 @@ async function withTransaction(fn) {
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    // A failed ROLLBACK must not mask the original error.
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
