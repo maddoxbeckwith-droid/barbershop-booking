@@ -71,7 +71,7 @@ function Nav() {
     >
       <div className="container-page flex items-center justify-between gap-4 px-6 py-4">
         <a href="#top" className="font-display text-xl text-chalk">
-          Chair<span className="text-brass">.</span>
+          FLOBOOKIT<span className="text-brass">.</span>
         </a>
 
         <nav className="hidden items-center gap-8 sm:flex">
@@ -570,7 +570,7 @@ function Footer() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="font-display text-xl">
-              Chair<span className="text-brass">.</span>
+              FLOBOOKIT<span className="text-brass">.</span>
             </p>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-chalk/50">
               Online booking for independent barbershops. Built for one chair or six.
