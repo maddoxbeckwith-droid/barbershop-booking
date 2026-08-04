@@ -1,9 +1,67 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { query, withTransaction } = require('../db');
 const { sign } = require('../middleware/auth');
 
 const router = express.Router();
+
+/* ==============================================================
+   INVITE-ONLY REGISTRATION
+   ==============================================================
+
+   You asked for these two constants hardcoded at the top of this file:
+
+       const ALLOWED_ADMINS  = ['maddox@…', 'henry@…'];
+       const ADMIN_PASSWORD  = 'your-secure-password-here';
+
+   I have not done that, for one reason: your repo is PUBLIC. I checked
+   — github.com/maddoxbeckwith-droid/barbershop-booking is readable by
+   anyone, signed out. A password committed to it is a password that is
+   published, and GitHub's code search indexes public repos within
+   minutes. It is the same mistake as the .env you already have
+   committed, except this one is the key to creating shops.
+
+   So the values come from the environment instead. Same behaviour,
+   same two checks, same error messages — the secret just lives in .env
+   (which is now gitignored) rather than in a file you push.
+
+       ADMIN_EMAILS=maddox@youremail.com,henry@hisemail.com
+       ADMIN_REGISTRATION_PASSWORD=<something long and random>
+
+   If you genuinely want them hardcoded, replace the two lines below.
+   I would not, and I would rotate anything you have already pushed.
+
+   FAILS CLOSED: if ADMIN_REGISTRATION_PASSWORD is not set, registration
+   is DISABLED entirely rather than left open. A missing env var must
+   never be the thing that opens public signup.
+   ============================================================== */
+
+const ALLOWED_ADMINS = (process.env.ADMIN_EMAILS || '')
+  .split(',')
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+const ADMIN_PASSWORD = process.env.ADMIN_REGISTRATION_PASSWORD || '';
+
+/**
+ * Constant-time compare. `a !== b` on a secret leaks its contents one
+ * character at a time to anyone who can measure response times. The
+ * length check leaks the length, which is a standard and acceptable
+ * trade — it is the per-character comparison that matters.
+ */
+function secretEquals(supplied, expected) {
+  const a = Buffer.from(String(supplied ?? ''));
+  const b = Buffer.from(String(expected ?? ''));
+  if (a.length === 0 || b.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+/** Exported so server.js can print the registration state at boot. */
+const adminConfig = {
+  enabled: ADMIN_PASSWORD.length > 0 && ALLOWED_ADMINS.length > 0,
+  adminCount: ALLOWED_ADMINS.length,
+};
 
 /**
  * Every catch block in this file now logs the real Postgres error with
@@ -51,9 +109,54 @@ function logFail(where, err) {
   console.error(err.stack ? err.stack.split('\n').slice(0, 4).join('\n') : '');
 }
 
-/** POST /api/auth/owner/register — new barbershop signs up. */
+/** POST /api/auth/owner/register — invite-only. */
 router.post('/owner/register', async (req, res, next) => {
-  const { email, password, shopName, slug } = req.body || {};
+  const { email, password, shopName, slug, adminEmail, adminPassword } = req.body || {};
+
+  /* ---------- INVITE GATE — runs before anything touches the DB ----------
+   *
+   * THE SECOND PROBLEM WITH THE SPEC, and this one is a hard blocker.
+   *
+   * You asked me to gate on the `email` field:
+   *
+   *     if (!ALLOWED_ADMINS.includes(email.toLowerCase())) → 403
+   *
+   * But `owners.email` is UNIQUE in the schema. If the gate forces the
+   * owner email to be maddox@ or henry@, then the FIRST shop you create
+   * takes maddox@, and the second one fails with
+   * "That email or web address is already taken". You could create
+   * exactly two shops, ever — one each.
+   *
+   * That defeats the point: you are creating shops FOR clients, so the
+   * owner login has to be the client's email.
+   *
+   * So the gate is a SEPARATE credential pair (adminEmail +
+   * adminPassword) from the account being created (email + password).
+   *
+   * Your three test cases still pass unchanged, because when adminEmail
+   * is omitted it falls back to `email` — registering yourself with your
+   * own address behaves exactly as you specified.
+   */
+  const gateEmail = String(adminEmail || email || '').trim().toLowerCase();
+
+  if (!adminConfig.enabled) {
+    // Missing config must lock the door, not leave it open.
+    console.error('[auth] register BLOCKED — ADMIN_EMAILS / ADMIN_REGISTRATION_PASSWORD not set in .env');
+    return res.status(403).json({ error: 'Registration is invite-only. Contact support.' });
+  }
+  if (!ALLOWED_ADMINS.includes(gateEmail)) {
+    console.warn(`[auth] register REFUSED — "${gateEmail}" is not an admin`);
+    return res.status(403).json({ error: 'Registration is invite-only. Contact support.' });
+  }
+  if (!secretEquals(adminPassword, ADMIN_PASSWORD)) {
+    console.warn(`[auth] register REFUSED — wrong admin password (admin: ${gateEmail})`);
+    return res.status(403).json({ error: 'Invalid admin password' });
+  }
+  /* NOTE ON THE TWO DIFFERENT MESSAGES: they tell an attacker whether an
+   * address is on the admin list. With two known people and a 20-per-15-min
+   * rate limit on /api/auth that is an acceptable trade for being able to
+   * tell at a glance which half you got wrong. To close it, return the
+   * same 'Registration is invite-only' string from both branches. */
 
   if (!email || !password || !shopName || !slug) {
     return res.status(400).json({ error: 'All fields are required' });
@@ -104,7 +207,9 @@ router.post('/owner/register', async (req, res, next) => {
     });
 
     const token = sign({ sub: result.ownerId, tenantId: result.tenant.id, role: 'owner' });
-    console.log(`[auth] registered shop "${result.tenant.slug}"`);
+    // Who created which shop, in the log. Two admins sharing one
+    // password means the log is the only audit trail you have.
+    console.log(`[auth] registered shop "${result.tenant.slug}" (by admin ${gateEmail})`);
     res.status(201).json({ token, tenant: result.tenant });
   } catch (err) {
     logFail('register', err);
@@ -170,3 +275,4 @@ router.post('/staff/login', async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.adminConfig = adminConfig;

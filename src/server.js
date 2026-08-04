@@ -28,12 +28,6 @@ const { execSync } = require('child_process');
     }
   }
 })();
-      execSync('node db/setup.js', { stdio: 'inherit' });
-    } catch (err) {
-      console.error('Database setup failed:', err.message);
-    }
-  }
-})();
 
 // ---------------------------------------------------------------
 // UPLOAD DIRECTORIES
