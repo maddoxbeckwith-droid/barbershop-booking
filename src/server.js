@@ -12,6 +12,22 @@ const staffRoutes = require('./routes/staff-portal');
 const publicRoutes = require('./routes/public');
 
 const app = express();
+// Auto-setup database if tables missing
+const { query } = require('./db');
+const { execSync } = require('child_process');
+
+(async () => {
+  try {
+    await query('SELECT 1 FROM tenants LIMIT 1');
+  } catch (e) {
+    console.log('Database not initialized. Running setup...');
+    try {
+      execSync('node db/setup.js', { stdio: 'inherit' });
+    } catch (err) {
+      console.error('Database setup failed:', err.message);
+    }
+  }
+})();
 
 // ---------------------------------------------------------------
 // UPLOAD DIRECTORIES
