@@ -100,7 +100,7 @@ router.post('/leads', leadLimiter, async (req, res, next) => {
   // has no signal to adapt against.
   if (website) {
     console.log('[leads] honeypot triggered, discarded');
-    return res.json({ ok: true, message: "We'll be in touch soon" });
+    return res.json({ ok: true, message: "Thanks! We'll be in touch." });
   }
 
   const clean = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -135,7 +135,7 @@ router.post('/leads', leadLimiter, async (req, res, next) => {
     sendLeadNotification({ ...s, id: rows[0].id, createdAt: rows[0].created_at })
       .catch((e) => console.error('[leads] notification email failed:', e.message));
 
-    res.status(201).json({ ok: true, message: "We'll be in touch soon" });
+    res.status(201).json({ ok: true, message: "Thanks! We'll be in touch." });
   } catch (err) {
     if (err.code === '42P01') {
       console.error('[leads] the leads table does not exist — run: npm run db:setup');

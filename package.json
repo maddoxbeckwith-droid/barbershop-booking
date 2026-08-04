@@ -15,7 +15,10 @@
     "db:doctor": "node db/doctor.js",
     "db:seed": "node db/seed.js",
 
-    "check": "node --check src/server.js && node --check src/db.js && node --check src/middleware/auth.js && node --check src/middleware/upload.js && node --check src/routes/auth.js && node --check src/routes/owner.js && node --check src/routes/public.js && node --check src/routes/staff-portal.js && node --check src/services/availability.js && node --check src/services/email.js && node --check src/services/reviews.js && node --check db/setup.js && node --check db/doctor.js && echo 'all backend files parse'"
+    "//email:test": "Sends one real email and prints the exact SMTP error if it fails. Run this before debugging the leads form.",
+    "email:test": "node scripts/test-email.js",
+
+    "check": "node --check src/server.js && node --check src/db.js && node --check src/middleware/auth.js && node --check src/middleware/upload.js && node --check src/routes/auth.js && node --check src/routes/owner.js && node --check src/routes/public.js && node --check src/routes/staff-portal.js && node --check src/services/availability.js && node --check src/services/email.js && node --check src/services/reviews.js && node --check src/routes/directory.js && node --check src/routes/setup.js && node --check db/setup.js && node --check db/doctor.js && node --check scripts/test-email.js && echo 'all backend files parse'"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -27,6 +30,7 @@
     "jsonwebtoken": "^9.0.2",
     "luxon": "^3.4.4",
     "multer": "^1.4.5-lts.1",
+    "nodemailer": "^6.9.13",
     "pg": "^8.11.5"
   }
 }

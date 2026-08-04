@@ -281,6 +281,29 @@ const server = app.listen(PORT, async () => {
       console.warn('Setup route: ENABLED at POST /api/setup/init-database. Delete SETUP_TOKEN once the tables exist.');
     }
 
+    // Prove the email credentials at boot rather than discovering they
+    // are wrong when the first lead silently fails to arrive.
+    // NEEDS TESTING on Railway: confirm this prints "authenticated as …".
+    try {
+      const { verifyEmailTransport } = require('./services/email');
+      const mail = await verifyEmailTransport();
+      if (mail.ok) {
+        console.log(`Email: ${mail.mode} — ${mail.detail}`);
+      } else {
+        console.error('');
+        console.error('  ####################################################');
+        console.error('  #  EMAIL IS NOT WORKING — leads will be saved but');
+        console.error('  #  no notification will reach you.');
+        console.error(`  #  ${mail.detail.split('\n')[0]}`);
+        console.error('  #');
+        console.error('  #  Diagnose: npm run email:test');
+        console.error('  ####################################################');
+        console.error('');
+      }
+    } catch (err) {
+      console.error('Email check failed to run:', err.message);
+    }
+
     if (adminConfig?.enabled) {
       console.log(`Registration: invite-only (${adminConfig.adminCount} admin address(es)).`);
     } else {
