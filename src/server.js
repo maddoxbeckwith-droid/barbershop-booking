@@ -10,6 +10,7 @@ const authRoutes = require('./routes/auth');
 const ownerRoutes = require('./routes/owner');
 const staffRoutes = require('./routes/staff-portal');
 const publicRoutes = require('./routes/public');
+const directoryRoutes = require('./routes/directory');
 const setupRoutes = require('./routes/setup');
 
 const app = express();
@@ -152,6 +153,12 @@ app.use('/api/auth', authRoutes);
 app.use('/api/owner', ownerRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/shop', publicRoutes);
+
+// Landing page: GET /api/shops (directory) and POST /api/leads.
+// Mounted at /api rather than inside publicRoutes because that router
+// tenant-resolves everything under /:slug — see routes/directory.js.
+// Registered AFTER the specific mounts above so it can never shadow them.
+app.use('/api', directoryRoutes);
 
 // One-time schema initialisation for Railway, where Postgres is only
 // reachable from inside their network. Self-disables when SETUP_TOKEN is

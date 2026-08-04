@@ -175,8 +175,13 @@ router.post('/owner/register', async (req, res, next) => {
 
   try {
     const result = await withTransaction(async (client) => {
+      // is_listed TRUE puts the shop in the public directory on the
+      // landing page immediately — no approval queue to forget about.
+      // Written explicitly rather than relying on the column default, so
+      // the intent survives a future schema change.
       const { rows: t } = await client.query(
-        'INSERT INTO tenants (slug, shop_name) VALUES ($1,$2) RETURNING id, slug',
+        `INSERT INTO tenants (slug, shop_name, is_listed)
+         VALUES ($1, $2, TRUE) RETURNING id, slug`,
         [slug, String(shopName).trim()]
       );
 

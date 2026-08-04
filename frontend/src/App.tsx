@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import { AuthProvider } from './lib/auth';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -17,6 +17,8 @@ import StaffDiary from './staff/StaffDiary';
 import ShopSite from './site/ShopSite';
 import BookingFlow from './site/BookingFlow';
 import BookingView from './site/BookingView';
+
+import LandingPage from './pages/LandingPage';
 
 /**
  * ROUTING — REBUILT.
@@ -42,6 +44,12 @@ export default function App() {
       <AuthProvider>
         <ErrorBoundary>
           <Routes>
+            {/* ---- landing page ----
+                `/` used to redirect to /owner/login, which meant a
+                customer who typed the bare domain landed on a shop
+                owner's login form. Now it's the public directory. */}
+            <Route path="/" element={<LandingPage />} />
+
             {/* ---- public shop website ---- */}
             <Route path="/shop/:slug" element={<ShopSite />} />
             <Route path="/shop/:slug/book" element={<BookingFlow />} />
@@ -62,7 +70,6 @@ export default function App() {
             <Route path="/staff/login" element={<StaffLogin />} />
             <Route path="/staff" element={<StaffDiary />} />
 
-            <Route path="/" element={<Navigate to="/owner/login" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </ErrorBoundary>
@@ -76,7 +83,10 @@ function NotFound() {
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
       <h1 className="font-display text-4xl">Nothing here</h1>
       <p className="text-steel">That address doesn't match a page.</p>
-      <Link to="/owner/login" className="btn-ghost">Go to the shop login</Link>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Link to="/" className="btn-primary">Find a barber</Link>
+        <Link to="/owner/login" className="btn-ghost">Shop login</Link>
+      </div>
     </div>
   );
 }

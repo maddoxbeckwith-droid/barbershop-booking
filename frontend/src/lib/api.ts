@@ -240,6 +240,30 @@ export type ShopPayload = {
   customReviews?: CustomReview[];
 };
 
+/** A row in the public landing-page directory. */
+export type DirectoryShop = {
+  slug: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  postcode: string | null;
+  logo_url: string | null;
+  hero_image_url: string | null;
+  about_text: string | null;
+  barber_count: number;
+};
+
+/** Landing page "For barbers" form. `website` is the honeypot. */
+export type LeadInput = {
+  shopName: string;
+  ownerName: string;
+  email: string;
+  phone?: string;
+  city?: string;
+  message?: string;
+  website?: string;
+};
+
 export type Summary = {
   today_count: number;
   week_count: number;

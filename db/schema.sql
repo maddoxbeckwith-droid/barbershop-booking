@@ -63,6 +63,13 @@ CREATE TABLE IF NOT EXISTS tenants (
 -- Kept for databases created before google_place_id existed.
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS google_place_id TEXT;
 
+-- Public directory listing on the landing page. Defaults TRUE so a new
+-- shop appears the moment it registers, with no manual approval step.
+-- Set FALSE to hide a shop without deactivating it.
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS is_listed BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_tenants_listed ON tenants(is_listed) WHERE is_listed AND is_active;
+
 CREATE INDEX IF NOT EXISTS idx_tenants_slug ON tenants(slug);
 
 -- ------------------------------------------------------------
@@ -307,6 +314,37 @@ CREATE TABLE IF NOT EXISTS custom_reviews (
 
 CREATE INDEX IF NOT EXISTS idx_custom_reviews_tenant
     ON custom_reviews(tenant_id, display_order, created_at DESC);
+
+-- ------------------------------------------------------------
+-- LEADS (barbershops asking to join, from the landing page)
+--
+-- TEXT, not VARCHAR(n). In Postgres they are the same type under the
+-- hood, but a VARCHAR(20) phone column rejects "+44 (0)20 7946 0958"
+-- with a hard 500 — and the one thing a leads form must never do is
+-- lose a lead. Length is capped in the API where it can return a
+-- readable message instead.
+--
+-- TIMESTAMPTZ, not TIMESTAMP. Everything else in this schema is
+-- timezone-aware; a naive column here would be the only one that drifts.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS leads (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    shop_name    TEXT NOT NULL,
+    owner_name   TEXT NOT NULL,
+    email        TEXT NOT NULL,
+    phone        TEXT,
+    city         TEXT,
+    message      TEXT,
+    -- Light CRM so you can work the list without a spreadsheet.
+    status       TEXT NOT NULL DEFAULT 'new'
+                 CHECK (status IN ('new','contacted','converted','rejected')),
+    source       TEXT,        -- e.g. 'landing', for when you add more forms
+    ip           TEXT,        -- spam triage only
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_leads_created ON leads(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_leads_status  ON leads(status) WHERE status = 'new';
 
 -- ------------------------------------------------------------
 -- updated_at triggers

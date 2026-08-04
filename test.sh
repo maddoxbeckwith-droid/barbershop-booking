@@ -439,6 +439,39 @@ fi
 
 # -------------------------------------------------------------
 echo ""
+echo "9c. Landing page — directory + leads"
+# -------------------------------------------------------------
+DIR=$(curl -s "$API/api/shops")
+echo "$DIR" | grep -q '"shops"' && ok "GET /api/shops returns a directory" || bad "GET /api/shops -> $DIR"
+echo "$DIR" | grep -q "\"$SLUG\"" && ok "the shop registered in step 3 is listed automatically" \
+  || bad "$SLUG is missing from /api/shops (is_listed should default TRUE)"
+echo "$DIR" | grep -q '"barber_count"' && ok "directory includes barber_count" || bad "barber_count missing"
+
+LEAD=$(curl -s -o /tmp/lead.json -w '%{http_code}' -X POST "$API/api/leads" -H "$JSONH" \
+  -d '{"shopName":"Test Cuts","ownerName":"Test Owner","email":"lead@test.com","phone":"07700 900000","city":"Leatherhead","message":"Two chairs, currently using a paper diary."}')
+[ "$LEAD" = "201" ] && ok "POST /api/leads accepts a valid lead" || bad "lead -> $LEAD: $(cat /tmp/lead.json)"
+grep -q "be in touch" /tmp/lead.json && ok "  returns the expected message" || bad "  unexpected body: $(cat /tmp/lead.json)"
+
+BADLEAD=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/leads" -H "$JSONH" \
+  -d '{"shopName":"X","ownerName":"Y","email":"not-an-email"}')
+[ "$BADLEAD" = "400" ] && ok "invalid lead email rejected (400)" || bad "bad lead email -> $BADLEAD"
+
+MISSING=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/leads" -H "$JSONH" \
+  -d '{"ownerName":"Y","email":"a@b.com"}')
+[ "$MISSING" = "400" ] && ok "missing shop name rejected (400)" || bad "missing shopName -> $MISSING"
+
+# Honeypot: a filled hidden field must look like success to the bot and
+# leave nothing in the table.
+HONEY=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/leads" -H "$JSONH" \
+  -d '{"shopName":"Spam","ownerName":"Bot","email":"bot@spam.com","website":"http://spam.example"}')
+[ "$HONEY" = "200" ] && ok "honeypot submission silently discarded (200, not saved)" \
+  || bad "honeypot -> $HONEY, expected 200"
+
+dim "  lead notification email (dev mode) should be in the log:"
+grep -A2 'New lead' /tmp/barbershop-api.log | tail -4 || dim "  (none — check LEADS_EMAIL is set)"
+
+# -------------------------------------------------------------
+echo ""
 echo "10. Frontend"
 # -------------------------------------------------------------
 if [ -d frontend ]; then
