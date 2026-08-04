@@ -278,12 +278,9 @@ const server = app.listen(PORT, async () => {
     // here means either nobody can create a shop, or everybody can.
     const { adminConfig } = authRoutes;
     if (setupRoutes.setupEnabled) {
-      console.warn("Setup route: ENABLED at POST /api/setup/init-database. Delete SETUP_TOKEN once the tables exist.");
+      console.warn('Setup route: ENABLED at POST /api/setup/init-database. Delete SETUP_TOKEN once the tables exist.');
     }
-    if (adminConfig?.enabled) {
-      console.log(`Registration: invite-only (${adminConfig.adminCount} admin address(es)).`);
-    } else {
-      console.error("");
+
     if (adminConfig?.enabled) {
       console.log(`Registration: invite-only (${adminConfig.adminCount} admin address(es)).`);
     } else {
