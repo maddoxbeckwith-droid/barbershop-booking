@@ -10,6 +10,7 @@ const authRoutes = require('./routes/auth');
 const ownerRoutes = require('./routes/owner');
 const staffRoutes = require('./routes/staff-portal');
 const publicRoutes = require('./routes/public');
+const setupRoutes = require("./routes/setup");
 
 const app = express();
 // Auto-setup database if tables missing
@@ -143,6 +144,7 @@ app.get('/health/db', async (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/owner', ownerRoutes);
 app.use('/api/staff', staffRoutes);
+app.use("/api/setup", setupRoutes);
 app.use('/api/shop', publicRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found', path: req.originalUrl }));
