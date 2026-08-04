@@ -10,25 +10,32 @@ const authRoutes = require('./routes/auth');
 const ownerRoutes = require('./routes/owner');
 const staffRoutes = require('./routes/staff-portal');
 const publicRoutes = require('./routes/public');
-const setupRoutes = require("./routes/setup");
+const setupRoutes = require('./routes/setup');
 
 const app = express();
-// Auto-setup database if tables missing
-const { query } = require('./db');
-const { execSync } = require('child_process');
 
-(async () => {
-  try {
-    await query('SELECT 1 FROM tenants LIMIT 1');
-  } catch (e) {
-    console.log('Database not initialized. Running setup...');
-    try {
-      execSync('node db/setup.js', { stdio: 'inherit' });
-    } catch (err) {
-      console.error('Database setup failed:', err.message);
-    }
-  }
-})();
+/**
+ * TRUST PROXY — required on Railway, Render, Fly, Heroku, or behind any
+ * load balancer.
+ *
+ * Two things break without it, both silently:
+ *
+ * 1. RATE LIMITING COLLAPSES. Every request appears to come from the
+ *    proxy's IP, so all your visitors share ONE bucket. The 120/min
+ *    limit on /api/shop becomes 120/min for the entire internet — one
+ *    busy Saturday locks out real customers.
+ * 2. express-rate-limit v7 detects the X-Forwarded-For header with
+ *    trust proxy off and logs a validation error on every request.
+ *
+ * `1` means "trust exactly one proxy hop", which is what Railway puts in
+ * front of you. Do not use `true` — that trusts the whole chain and lets
+ * a caller spoof their own IP by setting X-Forwarded-For themselves.
+ * NEEDS TESTING on Railway: curl /health twice and confirm the log has
+ * no ERR_ERL_UNEXPECTED_X_FORWARDED_FOR warning.
+ */
+if (process.env.TRUST_PROXY !== 'false') {
+  app.set('trust proxy', 1);
+}
 
 // ---------------------------------------------------------------
 // UPLOAD DIRECTORIES
@@ -144,8 +151,18 @@ app.get('/health/db', async (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/owner', ownerRoutes);
 app.use('/api/staff', staffRoutes);
-app.use("/api/setup", setupRoutes);
 app.use('/api/shop', publicRoutes);
+
+// One-time schema initialisation for Railway, where Postgres is only
+// reachable from inside their network. Self-disables when SETUP_TOKEN is
+// absent. Rate limited hard — this is the one route where a successful
+// guess costs you the whole database, so 10 attempts an hour is plenty
+// for a thing you will call twice in its life.
+app.use(
+  '/api/setup',
+  rateLimit({ windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false }),
+  setupRoutes
+);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found', path: req.originalUrl }));
 
@@ -233,12 +250,41 @@ const server = app.listen(PORT, async () => {
       console.error(`  #  Connected to "${rows[0].db}" but there are NO TABLES.`);
       console.error('  #  Every endpoint that touches data will return 500.');
       console.error('  #');
-      console.error('  #  Fix:   npm run db:setup');
-      console.error('  #  Check: npm run db:doctor');
+      console.error('  #  Locally:  npm run db:setup');
+      console.error('  #  Check:    npm run db:doctor');
+      console.error('  #');
+      if (setupRoutes.setupEnabled) {
+        console.error('  #  On Railway (Postgres is internal-only), POST to:');
+        console.error('  #    /api/setup/init-database');
+        console.error('  #    Authorization: Bearer $SETUP_TOKEN');
+      } else {
+        console.error('  #  On Railway, set SETUP_TOKEN (16+ chars) and POST to');
+        console.error('  #  /api/setup/init-database to build the schema remotely.');
+      }
       console.error('  ####################################################');
       console.error('');
     } else {
       console.log(`Database "${rows[0].db}" looks set up.`);
+    }
+
+    // Registration state, printed every boot. Silent misconfiguration
+    // here means either nobody can create a shop, or everybody can.
+    const { adminConfig } = authRoutes;
+    if (setupRoutes.setupEnabled) {
+      console.warn('Setup route: ENABLED at POST /api/setup/init-database. Delete SETUP_TOKEN once the tables exist.');
+    }
+
+    if (adminConfig?.enabled) {
+      console.log(`Registration: invite-only (${adminConfig.adminCount} admin address(es)).`);
+    } else {
+      console.error('');
+      console.error('  ####################################################');
+      console.error('  #  REGISTRATION IS DISABLED — nobody can create a shop.');
+      console.error('  #  Set both of these in .env:');
+      console.error('  #    ADMIN_EMAILS=you@example.com,them@example.com');
+      console.error('  #    ADMIN_REGISTRATION_PASSWORD=<long random string>');
+      console.error('  ####################################################');
+      console.error('');
     }
   } catch (err) {
     console.error('');

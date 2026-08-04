@@ -1,0 +1,72 @@
+# =============================================================
+# Caddy — static SPA server for Railway
+#
+# THE BUG THIS FIXES
+#
+# Your Caddyfile listens on a hardcoded :3000. Railway does not route to
+# port 3000 by default — it injects a PORT environment variable and
+# connects to THAT port. If Railway picked anything other than 3000, its
+# edge proxy dials a port nothing is listening on, and you get a 502
+# with a perfectly healthy container and a build log that says
+# "✓ built in 2.15s".
+#
+# That matches your symptoms exactly: build succeeds, `caddy run` starts,
+# no request ever arrives, no error in the app logs — because the request
+# never reaches Caddy at all.
+#
+# `{$PORT:3000}` reads Railway's PORT and falls back to 3000 locally.
+# Never hardcode the port on a platform that assigns it.
+# =============================================================
+
+{
+	# No admin API — it binds :2019 for no benefit here and is one more
+	# surface inside the container.
+	admin off
+
+	# Railway terminates TLS at its edge and speaks plain HTTP to us.
+	# Without this, Caddy tries to provision its own certificate, fails
+	# (no writable storage, no public hostname bound), and can refuse to
+	# start — another way to get a 502 from a "running" service.
+	auto_https off
+
+	persist_config off
+}
+
+:{$PORT:3000} {
+	root * /app/dist
+
+	encode zstd gzip
+
+	# ---- SPA FALLBACK ----
+	# Vite emits ONE index.html. Every route below is client-side, so a
+	# hard refresh on /owner/login or /shop/fades-barbers asks Caddy for
+	# a file that does not exist. Without this, those are 404s — the bug
+	# you would hit ten seconds after fixing the port.
+	try_files {path} /index.html
+
+	file_server
+
+	# Hashed assets are immutable; index.html must never be cached or a
+	# deploy leaves people on the old bundle until they hard-refresh.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	@html path / /index.html
+	header @html Cache-Control "no-cache, must-revalidate"
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Proves Caddy itself is up, independently of the build output.
+	# If /healthz answers but / does not, the problem is /app/dist.
+	respond /healthz "ok" 200
+
+	log {
+		output stdout
+		format console
+	}
+}
