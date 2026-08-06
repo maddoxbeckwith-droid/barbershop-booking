@@ -3,6 +3,8 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { query, withTransaction } = require('../db');
 const { sign } = require('../middleware/auth');
+const { validatePassword, passwordChecks, isEmail } = require('../lib/validation');
+const { sendPasswordReset } = require('../services/email');
 
 const router = express.Router();
 
@@ -161,10 +163,13 @@ router.post('/owner/register', async (req, res, next) => {
   if (!email || !password || !shopName || !slug) {
     return res.status(400).json({ error: 'All fields are required' });
   }
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  // Strength rules live in src/lib/validation.js so registration, reset
+  // and the frontend meter can never disagree about what's acceptable.
+  const pwError = validatePassword(password);
+  if (pwError) {
+    return res.status(400).json({ error: `Password: ${pwError.toLowerCase()}`, checks: passwordChecks(password) });
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(email).trim())) {
+  if (!isEmail(email)) {
     return res.status(400).json({ error: 'Please enter a valid email address' });
   }
   if (!/^[a-z0-9-]{3,40}$/.test(slug)) {
@@ -275,6 +280,161 @@ router.post('/staff/login', async (req, res, next) => {
     res.json({ token });
   } catch (err) {
     logFail('staff login', err);
+    next(err);
+  }
+});
+
+/* ==============================================================
+   PASSWORD RESET
+   ==============================================================
+
+   Four things make this safe, and all four are easy to get wrong:
+
+   1. NO USER ENUMERATION. Both the "email not found" and "email found"
+      paths return the identical message after the same amount of work.
+      A reset form that says "no account with that email" is a free
+      tool for checking which of a leaked address list uses your product.
+
+   2. THE TOKEN IS STORED HASHED. Only SHA-256 of it goes in the
+      database. Anyone who reads that table — a backup, a log, a support
+      query — gets hashes, not working reset links. The one plaintext
+      copy is in the email.
+
+   3. SINGLE USE, ONE HOUR. Redemption sets used_at inside the same
+      transaction as the password change, so two simultaneous requests
+      cannot both succeed.
+
+   4. REQUESTING A NEW LINK KILLS THE OLD ONES. Otherwise every reset
+      email ever sent stays live for its full hour.
+
+   NEEDS TESTING: request a reset, use the link, confirm the old
+   password fails and the link cannot be reused.
+   ============================================================== */
+
+const RESET_TTL_MINUTES = 60;
+const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+
+/** POST /api/auth/request-password-reset */
+router.post('/request-password-reset', async (req, res, next) => {
+  const email = String((req.body || {}).email || '').trim().toLowerCase();
+
+  // Identical response on every path, always. Never leak existence.
+  const SAME = { ok: true, message: 'Check your email for a reset link' };
+
+  if (!isEmail(email)) {
+    // Even a malformed address gets the same answer.
+    return res.json(SAME);
+  }
+
+  try {
+    const { rows } = await query(
+      `SELECT o.id, o.email, t.shop_name
+       FROM owners o JOIN tenants t ON t.id = o.tenant_id
+       WHERE o.email = $1 AND t.is_active`,
+      [email]
+    );
+    const owner = rows[0];
+
+    if (!owner) {
+      console.log(`[auth] reset requested for unknown address ${email} — no email sent`);
+      return res.json(SAME);
+    }
+
+    // Invalidate anything still outstanding for this owner.
+    await query(
+      `UPDATE password_reset_tokens SET used_at = NOW()
+       WHERE owner_id = $1 AND used_at IS NULL`,
+      [owner.id]
+    );
+
+    const token = crypto.randomBytes(32).toString('hex');
+    await query(
+      `INSERT INTO password_reset_tokens (owner_id, token_hash, expires_at, requested_ip)
+       VALUES ($1, $2, NOW() + ($3 || ' minutes')::interval, $4)`,
+      [owner.id, hashToken(token), String(RESET_TTL_MINUTES), req.ip || null]
+    );
+
+    const base = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+    const link = `${base}/reset-password?token=${token}`;
+
+    // Awaited, unlike booking emails: if we cannot send the link there
+    // is no point pretending the reset is in progress. The response is
+    // still the same either way — the failure goes to the log.
+    await sendPasswordReset({
+      to: owner.email,
+      shopName: owner.shop_name,
+      link,
+      minutes: RESET_TTL_MINUTES,
+    }).catch((e) => console.error('[auth] reset email failed:', e.message));
+
+    console.log(`[auth] reset link issued for ${email}`);
+    res.json(SAME);
+  } catch (err) {
+    if (err.code === '42P01') {
+      console.error('[auth] password_reset_tokens table missing — run: npm run db:setup');
+      return res.status(500).json({ error: 'Password reset is not set up yet.' });
+    }
+    logFail('request password reset', err);
+    next(err);
+  }
+});
+
+/** POST /api/auth/reset-password */
+router.post('/reset-password', async (req, res, next) => {
+  const { token, newPassword } = req.body || {};
+
+  if (!token || typeof token !== 'string') {
+    return res.status(400).json({ error: 'That reset link is not valid' });
+  }
+
+  const pwError = validatePassword(newPassword);
+  if (pwError) {
+    return res.status(400).json({
+      error: `Password: ${pwError.toLowerCase()}`,
+      checks: passwordChecks(newPassword),
+    });
+  }
+
+  try {
+    const result = await withTransaction(async (client) => {
+      // FOR UPDATE locks the row, so two requests racing the same token
+      // cannot both pass the used_at check.
+      const { rows } = await client.query(
+        `SELECT id, owner_id FROM password_reset_tokens
+         WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+         FOR UPDATE`,
+        [hashToken(token)]
+      );
+      if (!rows[0]) {
+        const e = new Error('That reset link has expired or already been used. Request a new one.');
+        e.status = 400;
+        throw e;
+      }
+
+      const hash = await bcrypt.hash(newPassword, 12);
+      await client.query('UPDATE owners SET password_hash = $1 WHERE id = $2', [hash, rows[0].owner_id]);
+      await client.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1', [rows[0].id]);
+
+      // Burn every other outstanding token for this owner too. If the
+      // reason for the reset was someone else having access, one
+      // successful reset should close all the doors.
+      await client.query(
+        `UPDATE password_reset_tokens SET used_at = NOW()
+         WHERE owner_id = $1 AND used_at IS NULL`,
+        [rows[0].owner_id]
+      );
+
+      return rows[0].owner_id;
+    });
+
+    console.log(`[auth] password reset completed for owner ${result}`);
+    res.json({ ok: true, message: 'Password reset successfully' });
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    if (err.code === '42P01') {
+      return res.status(500).json({ error: 'Password reset is not set up yet.' });
+    }
+    logFail('reset password', err);
     next(err);
   }
 });

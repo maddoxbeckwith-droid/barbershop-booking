@@ -64,6 +64,12 @@ export default function Dashboard() {
         />
       </div>
 
+      <p className="mt-4">
+        <Link to="/owner/analytics" className="link text-sm font-medium text-brass-dark">
+          See full analytics →
+        </Link>
+      </p>
+
       <h2 className="mt-12 font-display text-2xl">Today's diary</h2>
       <div className="mt-4">
         {!today ? <Spinner /> : today.length === 0 ? (

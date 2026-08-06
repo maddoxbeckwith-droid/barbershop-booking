@@ -28,6 +28,7 @@ const REQUIRED = {
             'address_line2','city','postcode','phone','public_email','timezone','brand_colour',
             'instagram_url','staff_password_hash','is_active','google_place_id','is_listed'],
   leads: ['id','shop_name','owner_name','email','phone','city','message','status','source','ip','created_at'],
+  password_reset_tokens: ['id','owner_id','token_hash','expires_at','used_at','requested_ip','created_at'],
   owners: ['id','tenant_id','email','password_hash'],
   staff: ['id','tenant_id','name','bio','photo_url','email','phone','display_order','is_active'],
   services: ['id','tenant_id','name','description','duration_minutes','price_pence','display_order','is_active'],

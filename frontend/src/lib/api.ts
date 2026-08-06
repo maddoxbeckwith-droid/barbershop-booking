@@ -264,6 +264,22 @@ export type LeadInput = {
   website?: string;
 };
 
+export type Analytics = {
+  period: string;
+  revenue: { total_pence: number; bookings: number; average_per_booking: number };
+  bookings: {
+    total: number; completed: number; cancelled: number;
+    no_show: number; upcoming: number;
+  };
+  staff: { staff_id: string; staff_name: string; bookings: number; revenue_pence: number }[];
+  services: { service_id: string; service_name: string; bookings: number; revenue_pence: number }[];
+  busiest_day: string | null;
+  busiest_hour: string | null;
+  by_day: { day: string; bookings: number }[];
+  by_hour: { hour: number; bookings: number }[];
+  monthly_trend: { month: string; month_key: string; revenue_pence: number; bookings: number }[];
+};
+
 export type Summary = {
   today_count: number;
   week_count: number;

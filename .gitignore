@@ -1,9 +1,17 @@
-node_modules/
+# SECURITY: your repo currently has .env committed AND node_modules
+# committed. Add this file, then run the untracking commands in
+# CHANGELOG.md before your next push.
 .env
 .env.local
-.DS_Store
-*.log
+# Contains the real admin emails and master password. NEVER commit.
+.env.admin
+node_modules/
+frontend/node_modules/
+frontend/dist/
 dist/
-build/
-.vite/
-ui-ux-pro-max-skill/
+*.log
+.DS_Store
+
+# Uploaded images are user data, not source. Keep the folders, drop the files.
+public/uploads/**/*
+!public/uploads/**/.gitkeep

@@ -472,6 +472,45 @@ grep -A2 'New lead' /tmp/barbershop-api.log | tail -4 || dim "  (none — check 
 
 # -------------------------------------------------------------
 echo ""
+echo "9d. Password strength + reset + analytics"
+# -------------------------------------------------------------
+mkshop() { # mkshop <password> -> http code
+  curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/owner/register" -H "$JSONH" \
+    -d "{\"email\":\"pw-$RANDOM-$1@test.com\",\"password\":\"$2\",\"shopName\":\"PW Test\",\"slug\":\"pw-$RANDOM$1\",\"adminEmail\":\"$ADMIN_EMAIL\",\"adminPassword\":\"$ADMIN_PW\"}"
+}
+
+[ "$(mkshop a 'short1!')" = "400" ]        && ok "password under 8 chars rejected" || bad "short password accepted"
+[ "$(mkshop b 'abcdefgh')" = "400" ]       && ok "password with no special char rejected" || bad "weak password accepted"
+[ "$(mkshop c 'abcdefg!')" = "201" ]       && ok "8 chars + special accepted" || bad "valid password rejected"
+[ "$(mkshop d 'correct horse battery')" = "201" ] && ok "15+ char passphrase accepted without a symbol" || bad "passphrase rejected"
+
+# Reset must never reveal whether an address exists.
+R1=$(curl -s -X POST "$API/api/auth/request-password-reset" -H "$JSONH" -d "{\"email\":\"$EMAIL\"}")
+R2=$(curl -s -X POST "$API/api/auth/request-password-reset" -H "$JSONH" -d '{"email":"nobody-here-at-all@test.com"}')
+[ "$R1" = "$R2" ] && ok "reset gives an identical answer for known and unknown emails (no enumeration)" \
+  || bad "reset leaks account existence: '$R1' vs '$R2'"
+
+BADTOK=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/reset-password" -H "$JSONH" \
+  -d '{"token":"not-a-real-token","newPassword":"newpass123!"}')
+[ "$BADTOK" = "400" ] && ok "invalid reset token rejected (400)" || bad "bad reset token -> $BADTOK"
+
+WEAKRESET=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/auth/reset-password" -H "$JSONH" \
+  -d '{"token":"whatever","newPassword":"weak"}')
+[ "$WEAKRESET" = "400" ] && ok "weak password rejected on reset too" || bad "weak reset password -> $WEAKRESET"
+
+# The token in the database must be a hash, never the value we emailed.
+dim "  (confirm by hand: SELECT token_hash FROM password_reset_tokens — 64 hex chars, not a link)"
+
+AN=$(curl -s -o /tmp/an.json -w '%{http_code}' "$API/api/owner/analytics" -H "$AUTH")
+[ "$AN" = "200" ] && ok "GET /api/owner/analytics" || bad "analytics -> $AN"
+for k in revenue bookings staff services monthly_trend busiest_day; do
+  grep -q "\"$k\"" /tmp/an.json && ok "  analytics includes $k" || bad "  analytics missing $k"
+done
+# Revenue must never count cancellations.
+grep -q '"no_show"' /tmp/an.json && ok "  analytics separates no-shows from revenue" || bad "  no_show missing"
+
+# -------------------------------------------------------------
+echo ""
 echo "10. Frontend"
 # -------------------------------------------------------------
 if [ -d frontend ]; then

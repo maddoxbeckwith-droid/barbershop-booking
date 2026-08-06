@@ -10,6 +10,7 @@ export type OwnerContext = { shop: Shop | null; reloadShop: () => void };
 const NAV = [
   { to: '/owner', label: 'Today', end: true },
   { to: '/owner/calendar', label: 'Diary' },
+  { to: '/owner/analytics', label: 'Analytics' },
   { to: '/owner/staff', label: 'Barbers' },
   { to: '/owner/services', label: 'Price list' },
   { to: '/owner/hours', label: 'Opening hours' },
@@ -155,6 +156,11 @@ export default function OwnerLayout() {
       <aside className="hidden shrink-0 flex-col bg-ink p-4 lg:flex lg:w-56">
         <div className="min-w-0">{brand}</div>
         <div className="mt-8 flex-1">{navLinks}</div>
+        <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-chalk/35">
+          <a href="/terms-and-conditions" className="hover:text-chalk/70">Terms</a>
+          <a href="/privacy-policy" className="hover:text-chalk/70">Privacy</a>
+          <a href="/support" className="hover:text-chalk/70">Support</a>
+        </div>
         {logOutButton}
       </aside>
 

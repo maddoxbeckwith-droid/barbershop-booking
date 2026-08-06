@@ -343,10 +343,52 @@ async function sendLeadNotification(lead) {
   });
 }
 
+/**
+ * Password reset link. Awaited by the caller, unlike booking emails —
+ * if this cannot be delivered there is nothing useful happening.
+ */
+async function sendPasswordReset({ to, shopName, link, minutes }) {
+  const html = `
+    <div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;color:#1B3730">
+      <p style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#C79B3B;margin:0">
+        FLOBOOKIT
+      </p>
+      <h2 style="margin:6px 0 8px">Reset your password</h2>
+      <p style="color:#555;margin-top:0">${esc(shopName || 'Your shop')}</p>
+
+      <p style="margin:24px 0">
+        <a href="${link}"
+           style="display:inline-block;background:#C79B3B;color:#1B3730;text-decoration:none;
+                  padding:14px 28px;border-radius:8px;font-weight:600">
+          Choose a new password
+        </a>
+      </p>
+
+      <p style="font-size:14px;color:#555">
+        This link works once and expires in ${minutes} minutes.
+      </p>
+      <p style="font-size:14px;color:#555">
+        If you didn't ask for this, ignore it — your password hasn't changed.
+      </p>
+
+      <p style="font-size:12px;color:#888;margin-top:28px;word-break:break-all">
+        Button not working? Paste this into your browser:<br>${esc(link)}
+      </p>
+    </div>`;
+
+  return deliver({
+    to,
+    subject: 'Reset your FLOBOOKIT password',
+    html,
+    template: 'password_reset',
+  });
+}
+
 module.exports = {
   sendBookingConfirmation,
   sendOwnerAlert,
   sendLeadNotification,
+  sendPasswordReset,
   verifyEmailTransport,
   deliver,
   SMTP_READY,

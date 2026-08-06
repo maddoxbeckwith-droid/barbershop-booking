@@ -666,6 +666,145 @@ router.put('/reviews-order', async (req, res, next) => {
   }
 });
 
+// ---------------- ANALYTICS ----------------
+
+/**
+ * GET /api/owner/analytics
+ *
+ * Everything the analytics page needs, in one round trip.
+ *
+ * Two decisions worth knowing:
+ *
+ * 1. REVENUE COUNTS 'completed' AND 'confirmed', NEVER 'cancelled' OR
+ *    'no_show'. Counting a no-show as revenue makes the number a lie,
+ *    and the first time an owner reconciles it against their till they
+ *    stop trusting the whole page.
+ *
+ * 2. DAY AND HOUR ARE COMPUTED IN THE SHOP'S TIMEZONE
+ *    (`AT TIME ZONE t.timezone`), not the server's. A UK shop on a UTC
+ *    server looks fine until BST, at which point every 09:00 booking
+ *    reports as 08:00 and "busiest hour" is an hour out all summer.
+ *
+ * NEEDS TESTING: compare total_pence here against the sum of a week in
+ * the diary. They must agree exactly.
+ */
+router.get('/analytics', async (req, res, next) => {
+  const EARNED = `b.status IN ('confirmed','completed')`;
+
+  try {
+    const [totals, byStaff, byService, byDay, byHour, monthly] = await Promise.all([
+      query(
+        `SELECT
+           COALESCE(SUM(price_pence_at_booking) FILTER (WHERE status IN ('confirmed','completed')),0)::int AS total_pence,
+           COUNT(*) FILTER (WHERE status IN ('confirmed','completed'))::int AS earning_bookings,
+           COUNT(*)::int                                            AS total,
+           COUNT(*) FILTER (WHERE status = 'completed')::int        AS completed,
+           COUNT(*) FILTER (WHERE status = 'cancelled')::int        AS cancelled,
+           COUNT(*) FILTER (WHERE status = 'no_show')::int          AS no_show,
+           COUNT(*) FILTER (WHERE status = 'confirmed' AND starts_at > NOW())::int AS upcoming
+         FROM bookings WHERE tenant_id = $1`,
+        [req.tenantId]
+      ),
+      query(
+        `SELECT s.id AS staff_id, s.name AS staff_name,
+                COUNT(b.id)::int AS bookings,
+                COALESCE(SUM(b.price_pence_at_booking),0)::int AS revenue_pence
+         FROM staff s
+         LEFT JOIN bookings b ON b.staff_id = s.id AND ${EARNED}
+         WHERE s.tenant_id = $1 AND s.is_active
+         GROUP BY s.id, s.name
+         ORDER BY revenue_pence DESC, s.name`,
+        [req.tenantId]
+      ),
+      // Grouped on the SNAPSHOT name, not services.name — a service
+      // renamed last month must not silently absorb the old one's
+      // history, and a deleted service must still show its takings.
+      query(
+        `SELECT b.service_name_at_booking AS service_name,
+                MIN(b.service_id::text) AS service_id,
+                COUNT(*)::int AS bookings,
+                COALESCE(SUM(b.price_pence_at_booking),0)::int AS revenue_pence
+         FROM bookings b
+         WHERE b.tenant_id = $1 AND ${EARNED}
+         GROUP BY b.service_name_at_booking
+         ORDER BY revenue_pence DESC`,
+        [req.tenantId]
+      ),
+      query(
+        `SELECT EXTRACT(DOW FROM b.starts_at AT TIME ZONE t.timezone)::int AS dow,
+                COUNT(*)::int AS bookings
+         FROM bookings b JOIN tenants t ON t.id = b.tenant_id
+         WHERE b.tenant_id = $1 AND ${EARNED}
+         GROUP BY dow ORDER BY bookings DESC`,
+        [req.tenantId]
+      ),
+      query(
+        `SELECT EXTRACT(HOUR FROM b.starts_at AT TIME ZONE t.timezone)::int AS hour,
+                COUNT(*)::int AS bookings
+         FROM bookings b JOIN tenants t ON t.id = b.tenant_id
+         WHERE b.tenant_id = $1 AND ${EARNED}
+         GROUP BY hour ORDER BY bookings DESC`,
+        [req.tenantId]
+      ),
+      // Last 12 months. generate_series so a month with no bookings is
+      // a zero on the chart rather than a gap the line jumps over.
+      query(
+        `WITH months AS (
+           SELECT generate_series(
+             date_trunc('month', NOW()) - INTERVAL '11 months',
+             date_trunc('month', NOW()),
+             INTERVAL '1 month'
+           ) AS m
+         )
+         SELECT to_char(months.m, 'Mon')     AS month,
+                to_char(months.m, 'YYYY-MM') AS month_key,
+                COALESCE(SUM(b.price_pence_at_booking),0)::int AS revenue_pence,
+                COUNT(b.id)::int AS bookings
+         FROM months
+         LEFT JOIN bookings b
+           ON date_trunc('month', b.starts_at) = months.m
+          AND b.tenant_id = $1 AND ${EARNED}
+         GROUP BY months.m ORDER BY months.m`,
+        [req.tenantId]
+      ),
+    ]);
+
+    const t = totals.rows[0];
+    const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const topDay = byDay.rows[0];
+    const topHour = byHour.rows[0];
+
+    res.json({
+      period: 'all-time',
+      revenue: {
+        total_pence: t.total_pence,
+        bookings: t.earning_bookings,
+        // Integer division on purpose — prices are pence, and a
+        // fractional penny in an average is how rounding bugs start.
+        average_per_booking: t.earning_bookings
+          ? Math.round(t.total_pence / t.earning_bookings)
+          : 0,
+      },
+      bookings: {
+        total: t.total,
+        completed: t.completed,
+        cancelled: t.cancelled,
+        no_show: t.no_show,
+        upcoming: t.upcoming,
+      },
+      staff: byStaff.rows,
+      services: byService.rows,
+      busiest_day: topDay ? DAYS[topDay.dow] : null,
+      busiest_hour: topHour
+        ? `${String(topHour.hour).padStart(2, '0')}:00-${String((topHour.hour + 1) % 24).padStart(2, '0')}:00`
+        : null,
+      by_day: byDay.rows.map((r) => ({ day: DAYS[r.dow], bookings: r.bookings })),
+      by_hour: byHour.rows.map((r) => ({ hour: r.hour, bookings: r.bookings })),
+      monthly_trend: monthly.rows,
+    });
+  } catch (err) { next(err); }
+});
+
 // ---------------- DASHBOARD SUMMARY ----------------
 
 router.get('/summary', async (req, res, next) => {

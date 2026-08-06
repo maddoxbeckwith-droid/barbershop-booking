@@ -103,6 +103,15 @@ app.use(
   '/api/auth',
   rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false })
 );
+// Reset requests get their own, tighter ceiling. The generic /api/auth
+// limit is for login attempts; a reset endpoint sends real email to a
+// real inbox, so an attacker who can trigger 20 of those can mailbomb
+// someone. Five an hour per IP is plenty for a human who mistyped.
+app.use(
+  '/api/auth/request-password-reset',
+  rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false,
+    message: { ok: true, message: 'Check your email for a reset link' } })
+);
 // Stops one person spamming 500 fake bookings. Raised from 60 to 120:
 // the booking flow legitimately makes several calls per step, and a
 // customer flicking between days was hitting the old ceiling.

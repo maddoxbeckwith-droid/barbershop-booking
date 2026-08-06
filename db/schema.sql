@@ -347,6 +347,32 @@ CREATE INDEX IF NOT EXISTS idx_leads_created ON leads(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_status  ON leads(status) WHERE status = 'new';
 
 -- ------------------------------------------------------------
+-- PASSWORD RESET TOKENS
+--
+-- `token_hash`, not `token`. A plaintext reset token in the database is
+-- a password: anyone who reads the table — a backup, a log, a SQL
+-- injection, a support engineer — can take over any account before the
+-- token expires. We store SHA-256 of it and compare hashes. The only
+-- copy of the real token is in the email we sent.
+--
+-- TIMESTAMPTZ, not TIMESTAMP. A naive expiry column is off by an hour
+-- for half the year, which on a 1-hour token means it either dies
+-- instantly or lives twice as long as intended.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id   UUID NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at    TIMESTAMPTZ,          -- single use; set on redemption
+    requested_ip TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_reset_owner   ON password_reset_tokens(owner_id);
+CREATE INDEX IF NOT EXISTS idx_reset_expires ON password_reset_tokens(expires_at);
+
+-- ------------------------------------------------------------
 -- updated_at triggers
 -- ------------------------------------------------------------
 CREATE OR REPLACE FUNCTION touch_updated_at() RETURNS TRIGGER AS $$

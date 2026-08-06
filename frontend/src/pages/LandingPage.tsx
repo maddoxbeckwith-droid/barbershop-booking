@@ -4,6 +4,7 @@ import { api, assetUrl, ApiError } from '../lib/api';
 import type { DirectoryShop } from '../lib/api';
 import { looksLikeEmail } from '../lib/format';
 import { Spinner, ErrorNote, Empty, Field } from '../components/ui';
+import Footer from '../components/Footer';
 
 /**
  * THE LANDING PAGE — two audiences, one scroll.
@@ -71,7 +72,7 @@ function Nav() {
     >
       <div className="container-page flex items-center justify-between gap-4 px-6 py-4">
         <a href="#top" className="font-display text-xl text-chalk">
-          Chair<span className="text-brass">.</span>
+          FLO<span className="text-brass">BOOKIT</span>
         </a>
 
         <nav className="hidden items-center gap-8 sm:flex">
@@ -558,60 +559,5 @@ function Leads() {
         </div>
       </div>
     </section>
-  );
-}
-
-/* ============================== FOOTER ============================== */
-
-function Footer() {
-  return (
-    <footer className="bg-ink-900 px-6 py-14 text-chalk">
-      <div className="container-page">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <p className="font-display text-xl">
-              Chair<span className="text-brass">.</span>
-            </p>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-chalk/50">
-              Online booking for independent barbershops. Built for one chair or six.
-            </p>
-          </div>
-
-          <div>
-            <p className="label text-brass">Customers</p>
-            <ul className="mt-3 space-y-2 text-sm text-chalk/60">
-              <li><a href="#directory" className="hover:text-chalk">Find a barber</a></li>
-              <li><a href="#top" className="hover:text-chalk">How it works</a></li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="label text-brass">Barbershops</p>
-            <ul className="mt-3 space-y-2 text-sm text-chalk/60">
-              <li><a href="#for-barbers" className="hover:text-chalk">Join the platform</a></li>
-              <li><Link to="/owner/login" className="hover:text-chalk">Shop login</Link></li>
-              <li><Link to="/staff/login" className="hover:text-chalk">Barber login</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="label text-brass">Contact</p>
-            <ul className="mt-3 space-y-2 text-sm text-chalk/60">
-              <li>
-                <a href="mailto:Hnm44bs@gmail.com" className="break-all hover:text-chalk">
-                  Hnm44bs@gmail.com
-                </a>
-              </li>
-              <li><a href="#for-barbers" className="hover:text-chalk">Enquiries</a></li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-chalk/10 pt-6 text-[13px] text-chalk/40 sm:flex-row">
-          <p>© {new Date().getFullYear()} Chair. All rights reserved.</p>
-          <p>Made for barbers who'd rather be cutting hair.</p>
-        </div>
-      </div>
-    </footer>
   );
 }

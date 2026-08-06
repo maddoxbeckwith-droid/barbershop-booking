@@ -19,6 +19,11 @@ import BookingFlow from './site/BookingFlow';
 import BookingView from './site/BookingView';
 
 import LandingPage from './pages/LandingPage';
+import OwnerAnalytics from './pages/OwnerAnalytics';
+import PasswordReset, { RequestPasswordReset } from './pages/PasswordReset';
+import TermsAndConditions from './pages/TermsAndConditions';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import Support from './pages/Support';
 
 /**
  * ROUTING — REBUILT.
@@ -57,8 +62,17 @@ export default function App() {
 
             {/* ---- owner ---- */}
             <Route path="/owner/login" element={<OwnerLogin />} />
+            <Route path="/request-password-reset" element={<RequestPasswordReset />} />
+            <Route path="/reset-password" element={<PasswordReset />} />
+
+            {/* ---- legal + support ---- */}
+            <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/support" element={<Support />} />
+
             <Route path="/owner" element={<OwnerLayout />}>
               <Route index element={<Dashboard />} />
+              <Route path="analytics" element={<OwnerAnalytics />} />
               <Route path="calendar" element={<BookingsCalendar />} />
               <Route path="staff" element={<StaffManager />} />
               <Route path="services" element={<ServicesManager />} />

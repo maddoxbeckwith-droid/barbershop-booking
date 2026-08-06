@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useOwnerAuth } from '../lib/auth';
 import { Field, ErrorNote } from '../components/ui';
 import { looksLikeEmail } from '../lib/format';
+import PasswordStrength, { isPasswordValid } from '../components/PasswordStrength';
 
 /**
  * OWNER LOGIN / INVITE-ONLY SHOP SETUP
@@ -47,10 +48,13 @@ export default function OwnerLogin() {
 
   const registering = mode === 'register';
   const slugOk = /^[a-z0-9-]{3,40}$/.test(form.slug);
+  // Registering enforces the full strength rules; logging in only needs
+  // *a* password — an existing account created before the rules changed
+  // must still be able to get in.
   const canSubmit =
     !busy &&
     looksLikeEmail(form.email) &&
-    form.password.length >= (registering ? 8 : 1) &&
+    (registering ? isPasswordValid(form.password) : form.password.length > 0) &&
     (!registering ||
       (form.shopName.trim().length > 0 &&
         slugOk &&
@@ -131,15 +135,25 @@ export default function OwnerLogin() {
               onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </Field>
 
-          <Field
-            label={registering ? "Owner's password" : 'Password'}
-            hint={registering ? 'At least 8 characters. Give this to the shop.' : undefined}
-          >
-            <input className="field" type="password" value={form.password}
-              autoComplete={registering ? 'new-password' : 'current-password'}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
-              onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          </Field>
+          <div>
+            <Field
+              label={registering ? "Owner's password" : 'Password'}
+              hint={registering ? "Give this to the shop — they'll log in with it." : undefined}
+            >
+              <input className="field" type="password" value={form.password}
+                autoComplete={registering ? 'new-password' : 'current-password'}
+                onKeyDown={(e) => e.key === 'Enter' && submit()}
+                onChange={(e) => setForm({ ...form, password: e.target.value })} />
+            </Field>
+            {registering && <PasswordStrength password={form.password} />}
+            {!registering && (
+              <p className="mt-2 text-right">
+                <Link to="/request-password-reset" className="text-sm text-steel underline underline-offset-4 hover:text-ink">
+                  Forgot password?
+                </Link>
+              </p>
+            )}
+          </div>
 
           {/* ---------------- ADMIN GATE ----------------
               Visually separated so nobody ever confuses these with the
