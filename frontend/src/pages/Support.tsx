@@ -146,10 +146,10 @@ export default function Support() {
     <div className="min-h-screen bg-white">
       <header className="border-b border-steel/15 bg-ink px-6 py-4">
         <div className="container-page flex items-center justify-between gap-4">
-          <Link to="/" className="font-display text-xl text-chalk">
+          <Link to="/" className="font-display text-xl text-cream">
             FLO<span className="text-brass">BOOKIT</span>
           </Link>
-          <Link to="/owner/login" className="text-sm text-chalk/70 hover:text-chalk">Log in</Link>
+          <Link to="/owner/login" className="text-sm text-cream/70 hover:text-cream">Log in</Link>
         </div>
       </header>
 
@@ -191,7 +191,7 @@ export default function Support() {
           </div>
 
           {/* ---- escalation ---- */}
-          <div className="mt-4 rounded-lg border-l-4 border-signal bg-signal-light p-5">
+          <div className="mt-4 rounded-lg border-l-4 border-oxblood bg-oxblood-light p-5">
             <p className="font-medium text-ink">Something broken and costing you bookings?</p>
             <p className="mt-1.5 text-[15px] leading-relaxed text-steel">
               Put <strong className="font-mono text-ink">URGENT</strong> at the start
@@ -207,7 +207,7 @@ export default function Support() {
           </div>
 
           {/* ---- what to include ---- */}
-          <div className="mt-4 rounded-lg bg-chalk p-5">
+          <div className="mt-4 rounded-lg bg-cream p-5">
             <p className="font-medium">To get answered faster, include:</p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] leading-relaxed text-steel">
               <li>your shop's booking link (the /shop/… address)</li>
@@ -225,7 +225,7 @@ export default function Support() {
                 <button
                   onClick={() => setOpen(open === i ? null : i)}
                   aria-expanded={open === i}
-                  className="flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium transition-colors hover:bg-chalk-light"
+                  className="flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-4 text-left font-medium transition-colors hover:bg-cream-light"
                 >
                   {f.q}
                   <span

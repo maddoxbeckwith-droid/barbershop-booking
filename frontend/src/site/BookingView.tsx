@@ -70,7 +70,7 @@ export default function BookingView() {
     <div className="mx-auto max-w-lg px-6 py-12 sm:py-16">
       <div className={`border-l-2 ${cancelled ? 'border-steel' : 'border-brass'} bg-white p-6`}>
         <p className="label">{cancelled ? 'Cancelled' : 'Confirmed'}</p>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl">
+        <h1 className="h-page mt-2">
           {cancelled ? 'Booking cancelled' : "You're booked in"}
         </h1>
 

@@ -50,7 +50,7 @@ export default function PasswordStrength({
           <span
             key={c.id}
             className={`h-1 flex-1 rounded-full transition-colors duration-200 ${
-              c.met ? 'bg-success' : password ? 'bg-signal/40' : 'bg-steel/20'
+              c.met ? 'bg-success' : password ? 'bg-oxblood/40' : 'bg-steel/20'
             }`}
           />
         ))}
@@ -61,7 +61,7 @@ export default function PasswordStrength({
           <li
             key={c.id}
             className={`flex items-start gap-2 text-[13px] transition-colors ${
-              c.met ? 'text-success' : password ? 'text-signal' : 'text-steel'
+              c.met ? 'text-success' : password ? 'text-oxblood' : 'text-steel'
             }`}
           >
             <span aria-hidden="true" className="mt-px w-3 shrink-0 text-center">

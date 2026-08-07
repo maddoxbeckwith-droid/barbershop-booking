@@ -75,7 +75,7 @@ export default function HoursManager() {
 
   return (
     <div className="max-w-xl">
-      <h1 className="font-display text-3xl sm:text-4xl">Opening hours</h1>
+      <h1 className="h-page">Opening hours</h1>
       <p className="mt-2 text-steel">
         Nobody can book outside these hours, whatever a barber's own rota says.
       </p>
@@ -92,11 +92,11 @@ export default function HoursManager() {
                 <span className="flex-1 text-steel">Closed</span>
               ) : (
                 <span className="flex flex-1 items-center gap-2">
-                  <input type="time" className={`field w-28 py-1 ${bad ? 'border-signal' : ''}`}
+                  <input type="time" className={`field w-28 py-1 ${bad ? 'border-oxblood' : ''}`}
                     value={r.openTime}
                     onChange={(e) => patch(r.dayOfWeek, { openTime: e.target.value })} />
                   <span className="text-steel">–</span>
-                  <input type="time" className={`field w-28 py-1 ${bad ? 'border-signal' : ''}`}
+                  <input type="time" className={`field w-28 py-1 ${bad ? 'border-oxblood' : ''}`}
                     value={r.closeTime}
                     onChange={(e) => patch(r.dayOfWeek, { closeTime: e.target.value })} />
                 </span>

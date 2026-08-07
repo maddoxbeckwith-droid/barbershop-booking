@@ -141,7 +141,7 @@ export default function ShopSettings() {
 
       {/* ---------------------- SHOP DETAILS ---------------------- */}
       <section>
-        <h1 className="font-display text-3xl sm:text-4xl">Shop details</h1>
+        <h1 className="h-page">Shop details</h1>
         <p className="mt-2 text-steel">This is what customers see on your website.</p>
 
         <div className="mt-6 space-y-6">
@@ -220,7 +220,7 @@ export default function ShopSettings() {
 
       {/* ---------------------- BARBER LOGIN ---------------------- */}
       <section>
-        <h2 className="font-display text-2xl sm:text-3xl">Barber login</h2>
+        <h2 className="h-section">Barber login</h2>
         <p className="mt-2 text-steel">
           One password for the whole shop. Your barbers use it to see their own day.
         </p>
@@ -238,7 +238,7 @@ export default function ShopSettings() {
 
       {/* ---------------------- WORK GALLERY ---------------------- */}
       <section>
-        <h2 className="font-display text-2xl sm:text-3xl">Work gallery</h2>
+        <h2 className="h-section">Work gallery</h2>
         <p className="mt-2 text-steel">Photos of cuts. Shown on your website.</p>
 
         <div className="mt-4 space-y-3">
@@ -273,7 +273,7 @@ export default function ShopSettings() {
               <img src={assetUrl(p.photo_url)} alt={p.caption ?? ''} loading="lazy"
                 className="aspect-square w-full object-cover" />
               <button onClick={() => removePhoto(p.id)}
-                className="absolute right-1 top-1 bg-ink/80 px-2 py-0.5 text-xs text-chalk opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100">
+                className="absolute right-1 top-1 bg-ink/80 px-2 py-0.5 text-xs text-cream opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100">
                 Remove
               </button>
             </div>
@@ -289,7 +289,7 @@ export default function ShopSettings() {
 
       {/* ------------------------- FAQ --------------------------- */}
       <section>
-        <h2 className="font-display text-2xl sm:text-3xl">Good to know</h2>
+        <h2 className="h-section">Good to know</h2>
         <p className="mt-2 text-steel">Questions customers ask. Shown on your website.</p>
         <div className="mt-4 space-y-3">
           {faqs.length === 0 && <Empty title="No questions yet." />}
@@ -300,7 +300,7 @@ export default function ShopSettings() {
               <textarea className="field" rows={2} placeholder="Answer" value={f.answer}
                 onChange={(e) => setFaqs(faqs.map((x, j) => j === i ? { ...x, answer: e.target.value } : x))} />
               <button onClick={() => setFaqs(faqs.filter((_, j) => j !== i))}
-                className="text-sm text-signal underline underline-offset-4">Remove</button>
+                className="text-sm text-oxblood underline underline-offset-4">Remove</button>
             </div>
           ))}
         </div>

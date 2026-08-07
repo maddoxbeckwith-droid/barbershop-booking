@@ -8,8 +8,8 @@
 @layer base {
   :root {
     color-scheme: light;
-    /* Used by the carousel and progress bar so the timing is defined
-       in one place rather than sprinkled through components. */
+    /* Used by the carousel and the pole so the timing is defined in
+       one place rather than sprinkled through components. */
     --transition: 200ms;
   }
 
@@ -19,19 +19,20 @@
   }
 
   body {
-    @apply bg-chalk text-ink font-sans antialiased;
+    @apply bg-cream text-ink font-sans antialiased;
     margin: 0;
-    /* 1.6 on body copy. Bodoni headings get their own tighter value
-       below — display faces fall apart at generous leading. */
+    /* 1.6 on body copy. Fraunces headings get their own tighter value
+       below — a characterful serif falls apart at generous leading. */
     line-height: 1.6;
   }
 
   /* TYPE SCALE — one step per level, all fluid so nothing needs a
      media query. clamp(min, preferred, max) keeps 375px readable and
-     1024px+ from looking like a poster. */
-  h1 { @apply font-display leading-[1.1] tracking-[-0.01em]; font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem); }
-  h2 { @apply font-display leading-[1.15]; font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem); }
-  h3 { @apply font-display leading-[1.2]; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); }
+     1024px+ from looking like a poster. Fraunces carries real weight
+     even at 600; 700 is reserved for the biggest moments. */
+  h1 { @apply font-display font-bold leading-[1.08] tracking-[-0.01em]; font-size: clamp(2rem, 1.4rem + 2.6vw, 3.5rem); }
+  h2 { @apply font-display font-semibold leading-[1.15]; font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem); }
+  h3 { @apply font-display font-semibold leading-[1.25]; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); }
 
   /* Minimum 16px body text everywhere, per the brief. */
   p, li, dd, dt, label, td, th { font-size: 1rem; }
@@ -68,17 +69,30 @@
    ========================================================== */
 @layer components {
 
+  /* The hero staggers its entrance with inline `animation: fade-up …`
+     delays. Tailwind only emits its own @keyframes while an
+     `animate-fade-up` utility survives somewhere in the source — so if
+     the last one were ever deleted, the keyframe would vanish and the
+     hero would silently stop animating. Declaring it here makes the
+     hero independent of that. */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+  }
+
   /* ---- SIGNATURE: the barber-pole spine ----
      A real helix in CSS that fills as the customer moves through the
-     booking steps. Vertical rail on desktop, thin bar on mobile. This
-     is the one place the design is loud; everything else stays quiet. */
+     booking steps, and a hairline on the landing hero. Muted red,
+     cream and navy rather than fairground primaries — a shop fitting,
+     not a toy. This is the one place the design is allowed to be
+     loud; everything else stays quiet. */
   .pole {
     background-image: repeating-linear-gradient(
       45deg,
-      theme('colors.signal.DEFAULT') 0px, theme('colors.signal.DEFAULT') 10px,
-      theme('colors.chalk.DEFAULT')  10px, theme('colors.chalk.DEFAULT')  20px,
-      theme('colors.ink.DEFAULT')    20px, theme('colors.ink.DEFAULT')    30px,
-      theme('colors.chalk.DEFAULT')  30px, theme('colors.chalk.DEFAULT')  40px
+      #9E4034 0px,   #9E4034 10px,
+      #EFE6D2 10px,  #EFE6D2 20px,
+      #1F3350 20px,  #1F3350 30px,
+      #EFE6D2 30px,  #EFE6D2 40px
     );
     background-size: 100% 56px;
     animation: pole-turn 2.4s linear infinite;
@@ -93,10 +107,16 @@
     @apply text-[11px] uppercase tracking-[0.18em] text-steel font-medium;
   }
   .eyebrow {
-    @apply label text-brass;
+    @apply label text-brass-dark;
   }
   .lede {
     @apply text-[17px] leading-relaxed text-steel;
+  }
+  /* A proper pull-quote: italic Fraunces, not italic body copy. Used
+     for review text — the one place on a page where someone reads a
+     full sentence rather than scanning a label. */
+  .quote {
+    @apply font-display italic leading-relaxed text-ink;
   }
 
   /* ---- BUTTONS ----
@@ -105,11 +125,12 @@
      screen whose entire job is getting a booking finished. */
   .btn {
     @apply inline-flex min-h-[44px] items-center justify-center gap-2
-           rounded-lg px-5 py-3 text-[15px] font-medium
+           rounded-lg px-5 py-3 text-[15px] font-semibold
            transition-all duration-200
            disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none;
   }
-  /* Brass is the "do this" button. There should be exactly one per view. */
+  /* Brass is the "do this" button — a fitting, not a neon accent.
+     There should be exactly one per view. */
   .btn-primary {
     @apply btn bg-brass text-ink shadow-card
            hover:bg-brass-light hover:shadow-card-hover
@@ -117,18 +138,18 @@
   }
   /* Dark button for secondary-but-still-solid actions (Save, Confirm). */
   .btn-ink {
-    @apply btn bg-ink text-chalk shadow-card
+    @apply btn bg-ink text-cream shadow-card
            hover:bg-ink-600 hover:shadow-card-hover
            active:translate-y-px active:shadow-card;
   }
   .btn-ghost {
-    @apply btn border border-steel/30 bg-white/60 text-ink
-           hover:border-ink hover:bg-white;
+    @apply btn border border-steel/30 bg-cream-light/60 text-ink
+           hover:border-ink hover:bg-cream-light;
   }
   .btn-danger {
-    @apply btn bg-signal text-white shadow-card hover:bg-[#9A3A32] hover:shadow-card-hover;
+    @apply btn bg-oxblood text-white shadow-card hover:bg-[#761F17] hover:shadow-card-hover;
   }
-  /* Kept so older markup doesn't break. Brass is now the primary. */
+  /* Kept as an alias so older markup doesn't break. */
   .btn-brass { @apply btn-primary; }
 
   .link {
@@ -138,17 +159,17 @@
 
   /* ---- FORMS ---- */
   .field {
-    @apply w-full rounded-lg border border-steel/30 bg-white px-3.5 py-2.5
+    @apply w-full rounded-lg border border-steel/30 bg-cream-light px-3.5 py-2.5
            text-[15px] text-ink shadow-inset transition-colors
            placeholder:text-steel-light
            focus:border-brass focus:outline-none focus:ring-2 focus:ring-brass/20
-           disabled:bg-chalk disabled:text-steel;
+           disabled:bg-cream disabled:text-steel;
   }
   .field-error {
-    @apply border-signal focus:border-signal focus:ring-signal/20;
+    @apply border-oxblood focus:border-oxblood focus:ring-oxblood/20;
   }
   .form-error {
-    @apply mt-1.5 block text-[13px] text-signal;
+    @apply mt-1.5 block text-[13px] text-oxblood;
   }
   .form-hint {
     @apply mt-1.5 block text-[13px] text-steel;
@@ -156,7 +177,7 @@
 
   /* ---- SURFACES ---- */
   .card {
-    @apply rounded-lg border border-steel/15 bg-white shadow-card;
+    @apply rounded-lg border border-steel/15 bg-cream-light shadow-card;
   }
   /* Only for things that are actually clickable — a hover lift on a
      static card is a lie about what will happen. */
@@ -170,7 +191,7 @@
      brass so it matches the primary action it leads to. */
   .tile {
     @apply flex min-h-[44px] items-center justify-center rounded-lg
-           border border-steel/25 bg-white text-center transition-all duration-200
+           border border-steel/25 bg-cream-light text-center transition-all duration-200
            hover:border-brass hover:shadow-card;
   }
   .tile-active {
@@ -178,8 +199,8 @@
   }
 
   /* ---- TABLES ---- */
-  .table-striped tbody tr:nth-child(odd)  { @apply bg-white; }
-  .table-striped tbody tr:nth-child(even) { @apply bg-chalk-light; }
+  .table-striped tbody tr:nth-child(odd)  { @apply bg-cream-light; }
+  .table-striped tbody tr:nth-child(even) { @apply bg-cream; }
   .table-striped tbody tr { @apply transition-colors; }
   .table-striped tbody tr:hover { @apply bg-brass/5; }
 
@@ -189,17 +210,85 @@
            text-[13px] font-medium;
   }
   .badge-success { @apply badge bg-success/10 text-success; }
-  .badge-danger  { @apply badge bg-signal-light text-signal; }
+  .badge-danger  { @apply badge bg-oxblood-light text-oxblood; }
   .badge-brass   { @apply badge bg-brass/15 text-brass-dark; }
 
   /* ---- SECTION RHYTHM ----
-     One class instead of remembering py-12 sm:py-16 on nine sections. */
+     One class instead of remembering py-12 sm:py-16 on nine sections.
+     Every section uses one of exactly two paddings. */
   .section { @apply px-6 py-12 sm:py-16 lg:py-20; }
+  .section-tight { @apply px-6 py-8 sm:py-10; }
   .container-page { @apply mx-auto w-full max-w-5xl; }
 
   /* Hairline above a section heading. Cheap, and it stops long pages
      reading as one undifferentiated scroll. */
   .section-head { @apply flex flex-wrap items-baseline justify-between gap-3 border-b border-steel/15 pb-4; }
+
+  /* ---- TYPE SCALE, ENFORCED ----
+     h1/h2/h3 already carry a fluid clamp() scale in @layer base. These
+     classes let a page say WHAT a heading is instead of how big it
+     should be — the size stays in one place and every screen inherits
+     the same rhythm. */
+  /* One step above .h-page, used once, on the landing hero. The public
+     page is the only place that earns type this large. */
+  .h-hero    { @apply font-display font-bold leading-[1.0] tracking-[-0.015em]; font-size: clamp(2.5rem, 1.6rem + 4vw, 4.5rem); }
+  .h-page    { @apply font-display font-bold leading-[1.1]; font-size: clamp(1.875rem, 1.5rem + 1.6vw, 2.75rem); }
+  .h-section { @apply font-display font-semibold leading-[1.15]; font-size: clamp(1.375rem, 1.2rem + 0.9vw, 1.875rem); }
+  .h-card    { @apply font-display font-semibold leading-[1.2]; font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); }
+
+  /* ---- THE PRICE LIST ----
+     SIGNATURE, second motif.
+
+     Every barbershop has the same object on the wall: a ruled list,
+     service on the left, price on the right, a hairline between rows.
+     It is the one piece of shop furniture that hasn't changed in a
+     century, and it is the true shape of almost every name→value pair
+     in this product — services, opening hours, a booking summary, a
+     barber's takings, an analytics figure.
+
+     So it becomes the structural device rather than a card grid.
+     Tabular figures matter here: without them the right-hand column
+     jitters as digits change and the whole thing stops reading as a
+     printed list. */
+  .price-list { @apply divide-y divide-steel/15; }
+  .price-row {
+    @apply flex items-baseline justify-between gap-4 py-3.5 transition-colors;
+  }
+  .price-row-interactive { @apply price-row -mx-3 px-3 hover:bg-brass/[0.06]; }
+  .price-label { @apply min-w-0 text-ink; }
+  .price-note  { @apply mt-0.5 block text-[13px] leading-relaxed text-steel; }
+  /* The brass column. Tabular numerals stop the right edge from
+     shifting when values change. */
+  .price-value {
+    @apply shrink-0 font-display font-semibold text-brass-dark;
+    font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .price-value-muted { @apply price-value text-steel-light; }
+
+  /* Leader dots between label and value, like a real printed menu.
+     Purely optional — add `.with-leaders` to a .price-row. Hidden below
+     sm because at 375px there is no room for the dots to read as dots. */
+  .with-leaders > .price-label::after {
+    content: '';
+    @apply ml-3 hidden h-px flex-1 self-end bg-steel/20 sm:inline-block;
+  }
+  .with-leaders { @apply sm:flex-nowrap; }
+
+  /* ---- STAT ----
+     A stat is a price row stood upright: label above, figure below,
+     same brass, same tabular figures. Dashboard and Analytics each had
+     their own copy of this; now there is one. */
+  .stat { @apply rounded-lg border border-steel/15 bg-cream-light p-4 shadow-card; }
+  .stat-figure {
+    @apply mt-1 block font-display font-bold text-ink;
+    font-size: clamp(1.5rem, 1.3rem + 0.9vw, 2rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-brass { @apply stat border-brass/30; }
+  .stat-brass .stat-figure { @apply text-brass-dark; }
+  .stat-alert { @apply stat border-oxblood/30; }
+  .stat-alert .stat-figure { @apply text-oxblood; }
 
   /* ---- MEDIA ---- */
   /* Barber headshots. Circular and identically sized regardless of what

@@ -1,5 +1,97 @@
 import { ReactNode, useEffect, useState } from 'react';
 
+/* ==============================================================
+   PAGE PRIMITIVES
+   The audit found eight different page-header implementations and
+   two separate copies of a stat card. These exist so there is one
+   of each. If a screen needs a heading or a figure, it uses these.
+   ============================================================== */
+
+/**
+ * Every owner screen opens the same way: eyebrow, title, one line of
+ * plain explanation, an optional action on the right.
+ */
+export function PageHeader({
+  eyebrow, title, sub, action,
+}: { eyebrow?: string; title: string; sub?: ReactNode; action?: ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h1 className="h-page mt-1">{title}</h1>
+        {sub && <p className="mt-2 max-w-xl text-steel">{sub}</p>}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </header>
+  );
+}
+
+export function SectionHeading({
+  eyebrow, title, action,
+}: { eyebrow?: string; title: string; action?: ReactNode }) {
+  return (
+    <div className="section-head">
+      <div>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h2 className="h-section mt-1">{title}</h2>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** One figure, one label. Was defined twice; now once. */
+export function Stat({
+  label, value, sub, tone,
+}: { label: string; value: string | number; sub?: string; tone?: 'brass' | 'alert' }) {
+  const cls = tone === 'brass' ? 'stat-brass' : tone === 'alert' ? 'stat-alert' : 'stat';
+  return (
+    <div className={cls}>
+      <p className="label">{label}</p>
+      <span className="stat-figure">{value}</span>
+      {sub && <p className="mt-0.5 text-[13px] text-steel-light">{sub}</p>}
+    </div>
+  );
+}
+
+/**
+ * THE PRICE LIST — the platform's structural device for name→value.
+ *
+ * Label left, brass figure right, hairline between. Used for services,
+ * hours, takings, booking summaries and analytics tables, so those all
+ * read as the same object rather than five different table treatments.
+ */
+export function PriceList({ children }: { children: ReactNode }) {
+  return <div className="price-list">{children}</div>;
+}
+
+export function PriceRow({
+  label, note, value, muted, leaders, onClick,
+}: {
+  label: ReactNode;
+  note?: ReactNode;
+  value: ReactNode;
+  muted?: boolean;
+  leaders?: boolean;
+  onClick?: () => void;
+}) {
+  const body = (
+    <>
+      <span className="price-label">
+        <span className="block truncate font-medium">{label}</span>
+        {note && <span className="price-note">{note}</span>}
+      </span>
+      <span className={muted ? 'price-value-muted' : 'price-value'}>{value}</span>
+    </>
+  );
+
+  const cls = `${onClick ? 'price-row-interactive w-full text-left' : 'price-row'}${leaders ? ' with-leaders' : ''}`;
+
+  return onClick
+    ? <button onClick={onClick} className={cls}>{body}</button>
+    : <div className={cls}>{body}</div>;
+}
+
 /** Brass ring on a faint track, centred. Used for every load in the app. */
 export function Spinner({ label = 'Loading', center = true }: { label?: string; center?: boolean }) {
   return (
@@ -21,14 +113,14 @@ export function Spinner({ label = 'Loading', center = true }: { label?: string; 
 export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
     <div
-      className="flex gap-3 rounded-lg border border-signal/25 bg-signal-light px-4 py-3.5 text-sm"
+      className="flex gap-3 rounded-lg border border-oxblood/25 bg-oxblood-light px-4 py-3.5 text-sm"
       role="alert"
     >
-      <span aria-hidden="true" className="mt-0.5 shrink-0 font-medium text-signal">!</span>
+      <span aria-hidden="true" className="mt-0.5 shrink-0 font-medium text-oxblood">!</span>
       <div className="min-w-0">
         <p className="text-ink">{children}</p>
         {onRetry && (
-          <button onClick={onRetry} className="link mt-2 text-sm font-medium text-signal">
+          <button onClick={onRetry} className="link mt-2 text-sm font-medium text-oxblood">
             Try again
           </button>
         )}
@@ -40,7 +132,7 @@ export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?
 /** An empty screen is an invitation to act, not a shrug. */
 export function Empty({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-steel/30 bg-chalk-light px-6 py-12 text-center">
+    <div className="rounded-lg border border-dashed border-steel/30 bg-cream-light px-6 py-12 text-center">
       <p className="text-steel">{title}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
@@ -88,14 +180,14 @@ export function Modal({
       aria-label={title}
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg animate-fade-up overflow-y-auto rounded-t-2xl bg-white shadow-lift sm:rounded-2xl"
+        className="max-h-[90vh] w-full max-w-lg animate-fade-up overflow-y-auto rounded-t-2xl bg-cream-light shadow-lift sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-steel/15 bg-white px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-steel/15 bg-cream-light px-5 py-4">
           <h3>{title}</h3>
           <button
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-2xl leading-none text-steel transition-colors hover:bg-chalk hover:text-ink"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-2xl leading-none text-steel transition-colors hover:bg-cream hover:text-ink"
             aria-label="Close"
           >
             &times;

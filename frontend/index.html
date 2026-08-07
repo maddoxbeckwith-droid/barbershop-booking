@@ -3,24 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1B3730">
+  <meta name="theme-color" content="#1C1712">
   <meta name="description" content="Book your next haircut online.">
   <title>Barbershop Bookings</title>
 
   <!--
-    FIXED: tailwind.config.js has always named Bodoni Moda, Archivo and
-    JetBrains Mono, but nothing ever loaded them, so every "font-display"
-    heading fell back to Georgia and the site looked nothing like the
-    design. preconnect first so the fonts start downloading in parallel
-    with the JS bundle; display=swap so text is readable immediately
-    rather than invisible while they load.
-    NEEDS TESTING: load any page offline once — text must still render
-    (in the fallback face), never blank.
+    preconnect first so the fonts start downloading in parallel with the
+    JS bundle; display=swap so text is readable immediately rather than
+    invisible while they load.
   -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=JetBrains+Mono:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Fraunces:ital,wght@0,500;0,600;0,700;0,800;0,900;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
 </head>
 <body>

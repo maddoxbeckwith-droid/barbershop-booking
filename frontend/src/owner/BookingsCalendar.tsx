@@ -8,7 +8,7 @@ import { money, dayjs, fmt, DAY_SHORT } from '../lib/format';
 import { Spinner, Empty, Modal, ErrorNote } from '../components/ui';
 
 /**
- * Day view, one column per barber — the way a paper diary is laid out.
+ * Day view, one column per barber — the way a cream diary is laid out.
  * A month grid looks impressive in a demo and is useless at 9am on a
  * Saturday, which is when this screen actually gets opened.
  *
@@ -86,7 +86,7 @@ export default function BookingsCalendar() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="font-display text-3xl sm:text-4xl">Diary</h1>
+        <h1 className="h-page">Diary</h1>
         {bookings && (
           <p className="text-sm text-steel">
             {live.length} booked · <span className="font-display text-lg text-ink">{money(takings)}</span>
@@ -139,7 +139,7 @@ export default function BookingsCalendar() {
                   // Each barber gets its own tinted column so the eye
                   // can tell them apart at a glance — six unbounded
                   // stacks of white cards all look like one list.
-                  <div key={s.id} className="rounded-lg bg-chalk-light p-3">
+                  <div key={s.id} className="rounded-lg bg-cream-light p-3">
                     <p className="label border-b border-steel/20 pb-2 text-ink">{s.name}</p>
                     <div className="mt-3 space-y-2">
                       {theirs.length === 0 && (
@@ -147,7 +147,7 @@ export default function BookingsCalendar() {
                       )}
                       {theirs.map((b) => (
                         <button key={b.id} onClick={() => setSelected(b)}
-                          className={`card-interactive w-full border-l-4 border-l-brass p-3 text-left ${b.status === 'no_show' ? 'border-l-signal opacity-60' : ''}`}>
+                          className={`card-interactive w-full border-l-4 border-l-brass p-3 text-left ${b.status === 'no_show' ? 'border-l-oxblood opacity-60' : ''}`}>
                           <span className="font-mono text-sm font-medium text-brass-dark">
                             {fmt(b.starts_at, 'HH:mm', tz)}
                           </span>
@@ -183,12 +183,12 @@ export default function BookingsCalendar() {
             ))}
           </dl>
           {selected.notes && (
-            <p className="mt-4 border-l-2 border-brass bg-chalk p-3 text-sm">{selected.notes}</p>
+            <p className="mt-4 border-l-2 border-brass bg-cream p-3 text-sm">{selected.notes}</p>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
             <button onClick={() => setStatus(selected, 'completed')} className="btn-primary py-2 text-sm">Done</button>
             <button onClick={() => setStatus(selected, 'no_show')} className="btn-ghost py-2 text-sm">No-show</button>
-            <button onClick={() => setStatus(selected, 'cancelled')} className="btn-ghost py-2 text-sm text-signal">Cancel</button>
+            <button onClick={() => setStatus(selected, 'cancelled')} className="btn-ghost py-2 text-sm text-oxblood">Cancel</button>
           </div>
         </Modal>
       )}

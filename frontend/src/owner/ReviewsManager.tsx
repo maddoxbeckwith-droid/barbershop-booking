@@ -190,7 +190,7 @@ export default function ReviewsManager({ onChange }: { onChange?: () => void }) 
           />
           <span
             className={`mt-1.5 block text-[13px] ${
-              tooLong ? 'text-signal' : chars > 200 ? 'text-brass-dark' : 'text-steel'
+              tooLong ? 'text-oxblood' : chars > 200 ? 'text-brass-dark' : 'text-steel'
             }`}
           >
             {chars} characters
@@ -231,7 +231,7 @@ export default function ReviewsManager({ onChange }: { onChange?: () => void }) 
                         {'★★★★★'.slice(0, r.rating)}
                         <span className="text-brass/25">{'★★★★★'.slice(r.rating)}</span>
                       </span>
-                      {!r.is_published && <span className="badge-danger">Hidden</span>}
+                      {!r.is_published && <span className="badge-oxblood">Hidden</span>}
                     </p>
                     {r.reviewed_on && (
                       <p className="mt-0.5 text-[13px] text-steel-light">
@@ -252,22 +252,22 @@ export default function ReviewsManager({ onChange }: { onChange?: () => void }) 
                     </button>
                     <button
                       onClick={() => setConfirmId(confirmId === r.id ? null : r.id)}
-                      className="btn-ghost min-h-[36px] px-3 py-1.5 text-sm text-signal hover:border-signal"
+                      className="btn-ghost min-h-[36px] px-3 py-1.5 text-sm text-oxblood hover:border-oxblood"
                     >
                       Delete
                     </button>
                   </div>
                 </div>
 
-                <p className="mt-3 font-serif italic leading-relaxed text-steel">
+                <p className="quote mt-3 text-steel">
                   &ldquo;{r.text}&rdquo;
                 </p>
 
                 {confirmId === r.id && (
-                  <div className="mt-3 rounded-lg border border-signal/30 bg-signal-light p-3">
+                  <div className="mt-3 rounded-lg border border-oxblood/30 bg-oxblood-light p-3">
                     <p className="text-sm">Delete this review? It can't be undone.</p>
                     <div className="mt-3 flex gap-2">
-                      <button onClick={() => remove(r.id)} className="btn-danger min-h-[36px] px-3 py-1.5 text-sm">
+                      <button onClick={() => remove(r.id)} className="btn-oxblood min-h-[36px] px-3 py-1.5 text-sm">
                         Yes, delete
                       </button>
                       <button onClick={() => setConfirmId(null)} className="btn-ghost min-h-[36px] px-3 py-1.5 text-sm">

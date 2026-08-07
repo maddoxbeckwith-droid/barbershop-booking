@@ -95,7 +95,7 @@ export default function App() {
 function NotFound() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-      <h1 className="font-display text-4xl">Nothing here</h1>
+      <h1 className="h-page">Nothing here</h1>
       <p className="text-steel">That address doesn't match a page.</p>
       <div className="flex flex-wrap justify-center gap-3">
         <Link to="/" className="btn-primary">Find a barber</Link>

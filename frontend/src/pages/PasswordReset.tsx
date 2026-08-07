@@ -8,11 +8,11 @@ import PasswordStrength, { isPasswordValid } from '../components/PasswordStrengt
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-ink-600 via-ink to-ink-900 px-6 py-12">
-      <div className="w-full max-w-sm rounded-2xl bg-chalk p-8 shadow-lift">
+      <div className="w-full max-w-sm rounded-2xl bg-cream p-8 shadow-lift">
         <Link to="/" className="font-display text-lg text-ink">
           FLO<span className="text-brass">BOOKIT</span>
         </Link>
-        <h1 className="mt-4 text-3xl">{title}</h1>
+        <h1 className="h-page mt-4">{title}</h1>
         {children}
       </div>
     </div>

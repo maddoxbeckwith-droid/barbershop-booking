@@ -21,6 +21,18 @@ export default function PrivacyPolicy() {
     <LegalShell
       title="Privacy Policy"
       updated="4 August 2026"
+      contents={[
+        'Who is responsible',
+        'What we collect',
+        'Why we use it, and our lawful basis',
+        'Controller and processor — who answers to whom',
+        'Who else touches the data',
+        'How long we keep it',
+        'Security',
+        'Cookies',
+        'Your rights',
+        'Changes to this policy',
+      ]}
       intro={
         <p>
           This explains what personal data FLOBOOKIT collects, why, and what

@@ -20,7 +20,7 @@ import { Spinner, ErrorNote } from '../components/ui';
  *    designed; a generic barber stock image reads as a template. When
  *    the owner DOES upload a photo it sits under the same gradient as
  *    a scrim, so the headline is legible over anything they pick.
- *  - Shop name in brass, everything else chalk. Exactly one brass CTA
+ *  - Shop name in brass, everything else cream. Exactly one brass CTA
  *    above the fold. Brass on more than one element per view and none
  *    of them read as the action.
  *  - SERVICES is a striped table on desktop and stacked cards below
@@ -29,7 +29,7 @@ import { Spinner, ErrorNote } from '../components/ui';
  *  - BARBERS are circular headshots at a fixed size. Owners upload
  *    portrait, landscape and square photos; object-cover on a circle is
  *    the only treatment that makes all three look intentional together.
- *  - Sections alternate white / chalk so a long scroll has rhythm.
+ *  - Sections alternate white / cream so a long scroll has rhythm.
  *
  * NEEDS TESTING: 375px, 768px and 1024px on every section. No
  * horizontal scroll at any width.
@@ -125,7 +125,7 @@ export default function ShopSite() {
             {/* Open/closed is the first thing a visitor wants at 11pm. */}
             <p className="flex items-center justify-center gap-2 lg:justify-start">
               <span className={`h-2 w-2 rounded-full ${openNow ? 'bg-success' : 'bg-steel-light'}`} />
-              <span className="label text-chalk/60">
+              <span className="label text-cream/60">
                 {openNow
                   ? `Open today ${prettyTime(todayHours!.open_time)} – ${prettyTime(todayHours!.close_time)}`
                   : 'Closed today'}
@@ -135,7 +135,7 @@ export default function ShopSite() {
             <h1 className="mt-4 text-brass">{shop.shop_name}</h1>
 
             {shop.about_text && (
-              <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-chalk/80 lg:mx-0">
+              <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-cream/80 lg:mx-0">
                 {shop.about_text}
               </p>
             )}
@@ -148,7 +148,7 @@ export default function ShopSite() {
               {shop.phone && (
                 <a
                   href={`tel:${shop.phone}`}
-                  className="btn-ghost w-full border-chalk/25 bg-transparent text-chalk hover:border-chalk hover:bg-chalk/10 sm:w-auto"
+                  className="btn-ghost w-full border-cream/25 bg-transparent text-cream hover:border-cream hover:bg-cream/10 sm:w-auto"
                 >
                   Call the shop
                 </a>
@@ -157,9 +157,9 @@ export default function ShopSite() {
 
             {/* Address and phone: present, deliberately quiet. */}
             {(addressLine || shop.phone) && (
-              <p className="mt-8 text-[13px] leading-relaxed text-chalk/50">
+              <p className="mt-8 text-[13px] leading-relaxed text-cream/50">
                 {addressLine}
-                {addressLine && shop.phone && <span className="mx-2 text-chalk/25">·</span>}
+                {addressLine && shop.phone && <span className="mx-2 text-cream/25">·</span>}
                 {shop.phone && <span className="font-mono">{shop.phone}</span>}
               </p>
             )}
@@ -174,7 +174,7 @@ export default function ShopSite() {
             <div className="section-head">
               <div>
                 <p className="eyebrow">The team</p>
-                <h2 className="mt-1">Our barbers</h2>
+                <h2 className="h-section mt-1">Our barbers</h2>
               </div>
               <p className="hidden text-sm text-steel sm:block">
                 Pick your barber, or let us choose.
@@ -231,7 +231,7 @@ export default function ShopSite() {
             <div className="section-head">
               <div>
                 <p className="eyebrow">Gallery</p>
-                <h2 className="mt-1">Recent work</h2>
+                <h2 className="h-section mt-1">Recent work</h2>
               </div>
             </div>
             <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -244,7 +244,7 @@ export default function ShopSite() {
                     className="aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   {p.caption && (
-                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900/90 to-transparent px-3 pb-2 pt-8 text-[13px] text-chalk opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900/90 to-transparent px-3 pb-2 pt-8 text-[13px] text-cream opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                       {p.caption}
                     </figcaption>
                   )}
@@ -261,12 +261,12 @@ export default function ShopSite() {
 
       {/* ================= HOURS ================= */}
       {hours.length > 0 && (
-        <section className="section bg-chalk">
+        <section className="section bg-cream">
           <div className="container-page">
             <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr]">
               <div>
                 <p className="eyebrow">Visit</p>
-                <h2 className="mt-1">Opening hours</h2>
+                <h2 className="h-section mt-1">Opening hours</h2>
                 {addressLine && (
                   <p className="lede mt-4">{addressLine}</p>
                 )}
@@ -317,13 +317,13 @@ export default function ShopSite() {
             <div className="section-head">
               <div>
                 <p className="eyebrow">Questions</p>
-                <h2 className="mt-1">Good to know</h2>
+                <h2 className="h-section mt-1">Good to know</h2>
               </div>
             </div>
             <div className="mt-8 space-y-3">
               {faqs.map((f, i) => (
                 <details key={f.id ?? i} className="card group overflow-hidden">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium transition-colors hover:bg-chalk-light">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium transition-colors hover:bg-cream-light">
                     {f.question}
                     <span className="shrink-0 text-brass transition-transform duration-200 group-open:rotate-45" aria-hidden="true">
                       +
@@ -340,10 +340,10 @@ export default function ShopSite() {
       )}
 
       {/* ================= CTA + FOOTER ================= */}
-      <footer className="bg-ink text-chalk">
-        <div className="container-page border-b border-chalk/10 px-6 py-16 text-center">
+      <footer className="bg-ink text-cream">
+        <div className="container-page border-b border-cream/10 px-6 py-16 text-center">
           <h2 className="text-brass">Ready for a cut?</h2>
-          <p className="mx-auto mt-3 max-w-md text-chalk/70">
+          <p className="mx-auto mt-3 max-w-md text-cream/70">
             Book online in under a minute. No account, no deposit.
           </p>
           <Link to={bookHref} className="btn-primary mt-8 w-full sm:w-auto sm:px-12">
@@ -355,7 +355,7 @@ export default function ShopSite() {
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <p className="label text-brass">Where</p>
-              <p className="mt-3 text-sm leading-relaxed text-chalk/70">
+              <p className="mt-3 text-sm leading-relaxed text-cream/70">
                 {addressLine || 'Address coming soon'}
               </p>
             </div>
@@ -364,26 +364,26 @@ export default function ShopSite() {
               <p className="label text-brass">Contact</p>
               {shop.phone && (
                 <p className="mt-3 text-sm">
-                  <a href={`tel:${shop.phone}`} className="font-mono text-chalk/70 hover:text-chalk">
+                  <a href={`tel:${shop.phone}`} className="font-mono text-cream/70 hover:text-cream">
                     {shop.phone}
                   </a>
                 </p>
               )}
               {shop.public_email && (
                 <p className="mt-1.5 text-sm">
-                  <a href={`mailto:${shop.public_email}`} className="break-all text-chalk/70 hover:text-chalk">
+                  <a href={`mailto:${shop.public_email}`} className="break-all text-cream/70 hover:text-cream">
                     {shop.public_email}
                   </a>
                 </p>
               )}
               {!shop.phone && !shop.public_email && (
-                <p className="mt-3 text-sm text-chalk/40">—</p>
+                <p className="mt-3 text-sm text-cream/40">—</p>
               )}
             </div>
 
             <div>
               <p className="label text-brass">Hours</p>
-              <ul className="mt-3 space-y-1 text-sm text-chalk/70">
+              <ul className="mt-3 space-y-1 text-sm text-cream/70">
                 {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
                   const h = hours.find((x) => x.day_of_week === dow);
                   return (
@@ -404,21 +404,21 @@ export default function ShopSite() {
                     href={shop.instagram_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-sm text-chalk/70 hover:text-chalk"
+                    className="text-sm text-cream/70 hover:text-cream"
                   >
                     Instagram ↗
                   </a>
                 </p>
               ) : (
-                <p className="mt-3 text-sm text-chalk/40">—</p>
+                <p className="mt-3 text-sm text-cream/40">—</p>
               )}
-              <Link to={bookHref} className="btn-ghost mt-5 w-full border-chalk/25 bg-transparent text-chalk hover:border-chalk hover:bg-chalk/10">
+              <Link to={bookHref} className="btn-ghost mt-5 w-full border-cream/25 bg-transparent text-cream hover:border-cream hover:bg-cream/10">
                 Book now
               </Link>
             </div>
           </div>
 
-          <p className="mt-12 border-t border-chalk/10 pt-6 text-center text-[13px] text-chalk/40">
+          <p className="mt-12 border-t border-cream/10 pt-6 text-center text-[13px] text-cream/40">
             © {new Date().getFullYear()} {shop.shop_name}. All rights reserved.
           </p>
         </div>
@@ -437,12 +437,12 @@ export default function ShopSite() {
  */
 function ServicesSection({ services, bookHref }: { services: Service[]; bookHref: string }) {
   return (
-    <section className="section bg-chalk">
+    <section className="section bg-cream">
       <div className="container-page">
         <div className="section-head">
           <div>
             <p className="eyebrow">Price list</p>
-            <h2 className="mt-1">Services &amp; prices</h2>
+            <h2 className="h-section mt-1">Services &amp; prices</h2>
           </div>
           <Link to={bookHref} className="link hidden text-sm sm:block">
             Book any of these →

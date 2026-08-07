@@ -82,7 +82,7 @@ export default function ImageUpload({
     <div>
       <div className="flex items-center gap-4">
         <div
-          className={`flex shrink-0 items-center justify-center overflow-hidden border border-steel/30 bg-chalk ${
+          className={`flex shrink-0 items-center justify-center overflow-hidden border border-steel/30 bg-cream ${
             shape === 'square' ? 'h-20 w-20' : 'h-20 w-32'
           }`}
         >
@@ -114,7 +114,7 @@ export default function ImageUpload({
         onChange={(e) => pick(e.target.files?.[0])}
       />
 
-      {error && <p className="mt-2 text-xs text-signal">{error}</p>}
+      {error && <p className="mt-2 text-xs text-oxblood">{error}</p>}
     </div>
   );
 }
@@ -181,7 +181,7 @@ export function MultiImageUpload({
         className="hidden"
         onChange={(e) => pick(e.target.files)}
       />
-      {error && <p className="mt-2 text-xs text-signal">{error}</p>}
+      {error && <p className="mt-2 text-xs text-oxblood">{error}</p>}
     </div>
   );
 }

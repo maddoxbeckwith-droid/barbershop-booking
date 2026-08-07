@@ -11,11 +11,13 @@ import Footer from './Footer';
  * unreadable on a phone and nobody has ever wanted one.
  */
 export default function LegalShell({
-  title, updated, intro, children,
+  title, updated, intro, contents, children,
 }: {
   title: string;
   updated: string;
   intro?: React.ReactNode;
+  /** Clause titles in order. Renders a numbered table of contents. */
+  contents?: string[];
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -27,12 +29,12 @@ export default function LegalShell({
     <div className="min-h-screen bg-white">
       <header className="border-b border-steel/15 bg-ink px-6 py-4">
         <div className="container-page flex items-center justify-between gap-4">
-          <Link to="/" className="font-display text-xl text-chalk">
+          <Link to="/" className="font-display text-xl text-cream">
             FLO<span className="text-brass">BOOKIT</span>
           </Link>
-          <nav className="flex gap-5 text-sm text-chalk/70">
-            <Link to="/support" className="hover:text-chalk">Support</Link>
-            <Link to="/owner/login" className="hover:text-chalk">Log in</Link>
+          <nav className="flex gap-5 text-sm text-cream/70">
+            <Link to="/support" className="hover:text-cream">Support</Link>
+            <Link to="/owner/login" className="hover:text-cream">Log in</Link>
           </nav>
         </div>
       </header>
@@ -43,6 +45,37 @@ export default function LegalShell({
           <h1 className="mt-2">{title}</h1>
           <p className="mt-3 text-sm text-steel-light">Last updated {updated}</p>
           {intro && <div className="lede mt-6">{intro}</div>}
+
+          {/* TABLE OF CONTENTS.
+              Numbered here because these documents genuinely ARE a
+              numbered sequence — clause 5 is a thing you cite. That is
+              the test for whether numbering carries information or just
+              decorates, and legal text is one of the few places it
+              passes. Same ruled-row treatment as the rest of the
+              platform, so it reads as one object family. */}
+          {contents && contents.length > 0 && (
+            <nav aria-label="Contents" className="card mt-8 px-5 py-2">
+              <p className="label border-b border-steel/15 py-3">Contents</p>
+              <ol className="price-list">
+                {contents.map((c, i) => (
+                  <li key={c}>
+                    <a
+                      href={`#clause-${i + 1}`}
+                      className="price-row-interactive w-full text-left text-[15px]"
+                    >
+                      <span className="price-label flex min-w-0 items-baseline gap-3">
+                        <span className="font-mono text-[13px] tabular-nums text-brass">
+                          {String(i + 1).padStart(2, '0')}
+                        </span>
+                        <span className="truncate">{c}</span>
+                      </span>
+                      <span className="shrink-0 text-steel-light" aria-hidden="true">→</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
 
           <div className="mt-10 space-y-10">{children}</div>
 
@@ -66,7 +99,7 @@ export function Clause({
   const id = `clause-${n}`;
   return (
     <section id={id} className="scroll-mt-24">
-      <h2 className="flex items-baseline gap-3 text-2xl">
+      <h2 className="h-section flex items-baseline gap-3">
         <span className="font-mono text-base text-brass">{n}.</span>
         <a href={`#${id}`} className="hover:text-brass-dark">{title}</a>
       </h2>

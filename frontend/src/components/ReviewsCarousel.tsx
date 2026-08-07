@@ -147,7 +147,7 @@ export default function ReviewsCarousel({ custom, google, shopName }: Props) {
         <div className="section-head">
           <div>
             <p className="eyebrow">Reviews</p>
-            <h2 className="mt-1">What people say</h2>
+            <h2 className="h-section mt-1">What people say</h2>
           </div>
 
           {source === 'google' && googleMeta?.rating != null && (
@@ -186,7 +186,7 @@ export default function ReviewsCarousel({ custom, google, shopName }: Props) {
 
               {/* Italic quote, generous leading — this is the only place
                   on the page where someone reads a paragraph properly. */}
-              <blockquote className="clamp-4 mt-4 flex-1 font-serif text-[17px] italic leading-relaxed text-ink">
+              <blockquote className="quote clamp-4 mt-4 flex-1 text-[17px]">
                 &ldquo;{r.text}&rdquo;
               </blockquote>
 

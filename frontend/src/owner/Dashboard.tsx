@@ -5,7 +5,7 @@ import type { Booking, Summary } from '../lib/api';
 import type { OwnerContext } from './OwnerLayout';
 import { useOwnerAuth } from '../lib/auth';
 import { money, dayjs, fmt } from '../lib/format';
-import { Spinner, Empty, ErrorNote } from '../components/ui';
+import { Spinner, Empty, ErrorNote, PageHeader, Stat, PriceList, PriceRow } from '../components/ui';
 
 /**
  * WAS: a hardcoded "No bookings yet" placeholder that never called the
@@ -46,21 +46,26 @@ export default function Dashboard() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="font-display text-3xl sm:text-4xl">Today</h1>
-      <p className="mt-2 text-steel">{dayjs().tz(tz).format('dddd D MMMM')}</p>
+      <PageHeader
+        eyebrow="Dashboard"
+        title="Today"
+        sub={dayjs().tz(tz).format('dddd D MMMM')}
+      />
 
       {error && <div className="mt-6"><ErrorNote onRetry={load}>{error}</ErrorNote></div>}
 
       <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Booked today" value={summary ? String(summary.today_count) : '—'} />
-        <Stat label="This week" value={summary ? String(summary.week_count) : '—'} />
-        <Stat label="Week's takings" value={summary ? money(summary.week_revenue_pence) : '—'} />
+        <Stat label="Booked today" value={summary ? summary.today_count : '—'} />
+        <Stat label="This week" value={summary ? summary.week_count : '—'} />
+        {/* Takings is the number an owner actually opens this page for,
+            so it gets the brass treatment. Exactly one per view. */}
+        <Stat label="Week's takings" value={summary ? money(summary.week_revenue_pence) : '—'} tone="brass" />
         <Stat
           label="No-shows (30d)"
-          value={summary ? String(summary.no_shows_30d) : '—'}
+          value={summary ? summary.no_shows_30d : '—'}
           // The one number worth flagging: no-shows are the top
           // complaint from barbers and the first thing to act on.
-          alert={Boolean(summary && summary.no_shows_30d > 0)}
+          tone={summary && summary.no_shows_30d > 0 ? 'alert' : undefined}
         />
       </div>
 
@@ -70,7 +75,7 @@ export default function Dashboard() {
         </Link>
       </p>
 
-      <h2 className="mt-12 font-display text-2xl">Today's diary</h2>
+      <h2 className="h-section mt-12">Today's diary</h2>
       <div className="mt-4">
         {!today ? <Spinner /> : today.length === 0 ? (
           <Empty
@@ -78,19 +83,26 @@ export default function Dashboard() {
             action={<Link to="/owner/calendar" className="btn-ghost">Open the diary</Link>}
           />
         ) : (
-          <div className="card divide-y divide-steel/15">
-            {today.map((b) => (
-              <div key={b.id} className="flex items-center gap-4 px-4 py-3">
-                <span className="font-mono text-sm font-medium text-brass-dark">{fmt(b.starts_at, 'HH:mm', tz)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{b.customer_name}</span>
-                  <span className="block truncate text-sm text-steel">
-                    {b.service_name_at_booking} · {b.staff_name}
-                  </span>
-                </span>
-                <span className="shrink-0 font-display">{money(b.price_pence_at_booking)}</span>
-              </div>
-            ))}
+          // Today's diary as the wall price list: time and name on the
+          // left, takings in brass on the right, hairline between.
+          <div className="card px-4">
+            <PriceList>
+              {today.map((b) => (
+                <PriceRow
+                  key={b.id}
+                  label={
+                    <>
+                      <span className="mr-3 font-mono text-[13px] font-medium tabular-nums text-brass-dark">
+                        {fmt(b.starts_at, 'HH:mm', tz)}
+                      </span>
+                      {b.customer_name}
+                    </>
+                  }
+                  note={`${b.service_name_at_booking} · ${b.staff_name}`}
+                  value={money(b.price_pence_at_booking)}
+                />
+              ))}
+            </PriceList>
           </div>
         )}
       </div>
@@ -98,7 +110,7 @@ export default function Dashboard() {
       {/* First-run help. An empty dashboard should tell you what to do
           next, not just sit there. */}
       {summary && summary.week_count === 0 && (
-        <div className="mt-10 border-l-2 border-brass bg-chalk p-5">
+        <div className="mt-10 border-l-2 border-brass bg-cream p-5">
           <p className="font-medium">No bookings yet? Three things to check:</p>
           <ol className="mt-3 space-y-1.5 text-sm text-steel">
             <li>1. Add your barbers and set their working hours — <Link to="/owner/staff" className="underline">Barbers</Link></li>
@@ -111,11 +123,6 @@ export default function Dashboard() {
   );
 }
 
-function Stat({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
-  return (
-    <div className={`card p-4 ${alert ? 'border-signal/40' : ''}`}>
-      <p className="label">{label}</p>
-      <p className={`mt-1 font-display text-3xl ${alert ? 'text-signal' : 'text-ink'}`}>{value}</p>
-    </div>
-  );
-}
+// The local Stat that used to live here is gone — Analytics had its own
+// separate copy of the same thing, so the two drifted. One shared Stat
+// now lives in components/ui.tsx.

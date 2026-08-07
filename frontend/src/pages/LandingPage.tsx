@@ -71,7 +71,7 @@ function Nav() {
       }`}
     >
       <div className="container-page flex items-center justify-between gap-4 px-6 py-4">
-        <a href="#top" className="font-display text-xl text-chalk">
+        <a href="#top" className="font-display text-xl text-cream">
           FLO<span className="text-brass">BOOKIT</span>
         </a>
 
@@ -80,7 +80,7 @@ function Nav() {
             <a
               key={l.href}
               href={l.href}
-              className="text-[15px] text-chalk/70 transition-colors hover:text-chalk"
+              className="text-[15px] text-cream/70 transition-colors hover:text-cream"
             >
               {l.label}
             </a>
@@ -94,7 +94,7 @@ function Nav() {
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
-          className="flex h-11 w-11 flex-col items-center justify-center gap-1.5 rounded-lg text-chalk transition-colors hover:bg-chalk/10 sm:hidden"
+          className="flex h-11 w-11 flex-col items-center justify-center gap-1.5 rounded-lg text-cream transition-colors hover:bg-cream/10 sm:hidden"
         >
           <span className={`block h-0.5 w-5 bg-current transition-transform ${open ? 'translate-y-2 rotate-45' : ''}`} />
           <span className={`block h-0.5 w-5 bg-current transition-opacity ${open ? 'opacity-0' : ''}`} />
@@ -103,14 +103,14 @@ function Nav() {
       </div>
 
       {open && (
-        <div className="animate-fade-in border-t border-chalk/10 bg-ink px-6 py-4 sm:hidden">
+        <div className="animate-fade-in border-t border-cream/10 bg-ink px-6 py-4 sm:hidden">
           <nav className="flex flex-col gap-1">
             {links.map((l) => (
               <a
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center rounded-lg px-3 text-chalk/80 transition-colors hover:bg-chalk/10 hover:text-chalk"
+                className="flex min-h-[44px] items-center rounded-lg px-3 text-cream/80 transition-colors hover:bg-cream/10 hover:text-cream"
               >
                 {l.label}
               </a>
@@ -130,42 +130,43 @@ function Hero() {
     <section id="top" className="relative isolate overflow-hidden">
       <div className="absolute inset-0 -z-20 bg-gradient-to-br from-ink-600 via-ink to-ink-900" />
 
-      {/* Two soft brass glows. A flat gradient reads as a coloured
-          rectangle; these give it depth without needing a photo that
-          would date the page and cost 400KB. */}
+      {/* One brass glow, top-right. A flat gradient reads as a coloured
+          rectangle; this gives it depth without a photo that would date
+          the page and cost 400KB. One light source reads as lit; two
+          reads as decorated. */}
       <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 -z-10 h-[28rem] w-[28rem] rounded-full bg-brass/10 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-24 -z-10 h-96 w-96 rounded-full bg-moss/20 blur-3xl" />
 
       {/* Barber-pole hairline along the very bottom — the one place the
-          brand shows up on an otherwise restrained hero. */}
+          brand shows up as pure decoration on an otherwise restrained
+          hero. */}
       <div aria-hidden="true" className="pole absolute inset-x-0 bottom-0 z-10 h-1" />
 
       <div className="container-page px-6 pb-24 pt-36 text-center sm:pb-32 sm:pt-44">
-        <p className="eyebrow animate-fade-in">Barbershops near you</p>
+        <p className="eyebrow" style={{ animation: 'fade-up 240ms ease-out both' }}>Barbershops near you</p>
 
-        <h1 className="mx-auto mt-4 max-w-3xl animate-fade-up text-chalk">
+        <h1 className="h-hero mx-auto mt-4 max-w-3xl text-cream" style={{ animation: 'fade-up 320ms 60ms ease-out both' }}>
           Find your <span className="text-brass">perfect barber</span>
         </h1>
 
-        <p className="mx-auto mt-6 max-w-xl animate-fade-up text-[17px] leading-relaxed text-chalk/70 sm:text-lg">
+        <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-cream/70 sm:text-lg" style={{ animation: 'fade-up 320ms 120ms ease-out both' }}>
           Book online in seconds. No phone calls, no waiting, no account to make.
         </p>
 
-        <div className="mt-10 flex animate-fade-up flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row" style={{ animation: 'fade-up 320ms 180ms ease-out both' }}>
           <a href="#directory" className="btn-primary w-full sm:w-auto sm:px-10">
             Browse barbers
           </a>
           <a
             href="#for-barbers"
-            className="btn-ghost w-full border-chalk/25 bg-transparent text-chalk hover:border-chalk hover:bg-chalk/10 sm:w-auto"
+            className="btn-ghost w-full border-cream/25 bg-transparent text-cream hover:border-cream hover:bg-cream/10 sm:w-auto"
           >
             I run a barbershop
           </a>
         </div>
 
-        <ul className="mx-auto mt-14 grid max-w-2xl grid-cols-1 gap-4 text-sm text-chalk/50 sm:grid-cols-3">
+        <ul className="mx-auto mt-14 grid max-w-2xl grid-cols-1 divide-y divide-cream/10 text-sm text-cream/50 sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
           {['Free to book', 'Instant confirmation', 'Cancel any time'].map((t) => (
-            <li key={t} className="flex items-center justify-center gap-2">
+            <li key={t} className="flex items-center justify-center gap-2 py-3 sm:py-0">
               <span className="text-brass" aria-hidden="true">✓</span> {t}
             </li>
           ))}
@@ -209,7 +210,7 @@ function Directory() {
   useEffect(() => { setShown(PAGE_SIZE); }, [q]);
 
   return (
-    <section id="directory" className="section scroll-mt-20 bg-chalk">
+    <section id="directory" className="section scroll-mt-20 bg-cream">
       <div className="container-page">
         <div className="text-center">
           <p className="eyebrow">Directory</p>
@@ -310,7 +311,7 @@ function ShopCard({ shop }: { shop: DirectoryShop }) {
           />
         )}
         {!hero && (
-          <span className="absolute inset-0 flex items-center justify-center font-display text-5xl text-chalk/15">
+          <span className="absolute inset-0 flex items-center justify-center font-display text-5xl text-cream/15">
             {shop.name.charAt(0)}
           </span>
         )}
@@ -420,13 +421,13 @@ function Leads() {
       <div className="container-page">
         <div className="grid items-start gap-12 lg:grid-cols-2 lg:gap-16">
           {/* ---- value prop ---- */}
-          <div className="text-chalk">
+          <div className="text-cream">
             <p className="eyebrow">For barbershops</p>
-            <h2 className="mt-2 text-chalk">
+            <h2 className="h-section mt-2 text-cream">
               Grow your barbershop <span className="text-brass">online</span>
             </h2>
 
-            <div className="mt-6 space-y-4 text-[17px] leading-relaxed text-chalk/70">
+            <div className="mt-6 space-y-4 text-[17px] leading-relaxed text-cream/70">
               <p>
                 Your customers want to book at 11pm, not ring you at 11am while
                 you're mid-fade. Give them a page that takes bookings while the
@@ -450,7 +451,7 @@ function Leads() {
                 'Automatic confirmations',
                 'No double-bookings, ever',
               ].map((t) => (
-                <li key={t} className="flex items-center gap-3 text-chalk/80">
+                <li key={t} className="flex items-center gap-3 text-cream/80">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brass/20 text-sm text-brass" aria-hidden="true">
                     ✓
                   </span>
@@ -461,7 +462,7 @@ function Leads() {
           </div>
 
           {/* ---- form ---- */}
-          <div className="rounded-2xl bg-chalk p-6 shadow-lift sm:p-8">
+          <div className="rounded-2xl bg-cream p-6 shadow-lift sm:p-8">
             {done ? (
               <div
                 ref={successRef}

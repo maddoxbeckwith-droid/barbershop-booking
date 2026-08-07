@@ -71,12 +71,12 @@ export default function OwnerLayout() {
     `flex min-h-[44px] items-center rounded-lg px-3.5 text-[15px] transition-colors ${
       isActive
         ? 'bg-brass text-ink font-medium'
-        : 'text-chalk/70 hover:bg-chalk/10 hover:text-chalk'
+        : 'text-cream/70 hover:bg-cream/10 hover:text-cream'
     }`;
 
   const brand = (
     <>
-      <p className="truncate font-display text-xl text-chalk">
+      <p className="truncate font-display text-xl text-cream">
         {shop?.shop_name ?? 'Your shop'}
       </p>
       {shop?.slug && (
@@ -105,14 +105,14 @@ export default function OwnerLayout() {
   const logOutButton = (
     <button
       onClick={() => { logout(); navigate('/owner/login'); }}
-      className="btn-ghost w-full border-chalk/20 bg-transparent text-chalk hover:border-chalk hover:bg-chalk/10"
+      className="btn-ghost w-full border-cream/20 bg-transparent text-cream hover:border-cream hover:bg-cream/10"
     >
       Log out
     </button>
   );
 
   return (
-    <div className="min-h-screen bg-chalk-light lg:flex lg:h-screen">
+    <div className="min-h-screen bg-cream-light lg:flex lg:h-screen">
       {/* ---------------- MOBILE TOP BAR ---------------- */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-ink px-4 py-3 lg:hidden">
         <div className="min-w-0">{brand}</div>
@@ -120,7 +120,7 @@ export default function OwnerLayout() {
           onClick={() => setNavOpen(true)}
           aria-label="Open menu"
           aria-expanded={navOpen}
-          className="flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg text-chalk transition-colors hover:bg-chalk/10"
+          className="flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg text-cream transition-colors hover:bg-cream/10"
         >
           <span className="block h-0.5 w-5 bg-current" />
           <span className="block h-0.5 w-5 bg-current" />
@@ -141,7 +141,7 @@ export default function OwnerLayout() {
               <button
                 onClick={() => setNavOpen(false)}
                 aria-label="Close menu"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-chalk/70 transition-colors hover:bg-chalk/10 hover:text-chalk"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-2xl leading-none text-cream/70 transition-colors hover:bg-cream/10 hover:text-cream"
               >
                 &times;
               </button>
@@ -156,16 +156,16 @@ export default function OwnerLayout() {
       <aside className="hidden shrink-0 flex-col bg-ink p-4 lg:flex lg:w-56">
         <div className="min-w-0">{brand}</div>
         <div className="mt-8 flex-1">{navLinks}</div>
-        <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-chalk/35">
-          <a href="/terms-and-conditions" className="hover:text-chalk/70">Terms</a>
-          <a href="/privacy-policy" className="hover:text-chalk/70">Privacy</a>
-          <a href="/support" className="hover:text-chalk/70">Support</a>
+        <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-cream/35">
+          <a href="/terms-and-conditions" className="hover:text-cream/70">Terms</a>
+          <a href="/privacy-policy" className="hover:text-cream/70">Privacy</a>
+          <a href="/support" className="hover:text-cream/70">Support</a>
         </div>
         {logOutButton}
       </aside>
 
       {/* ---------------- CONTENT ---------------- */}
-      <main className="flex-1 overflow-auto bg-white px-5 py-6 sm:px-8 sm:py-8">
+      <main className="flex-1 overflow-auto bg-cream px-5 py-6 sm:px-8 sm:py-8">
         {error && <div className="mb-6"><ErrorNote onRetry={reloadShop}>{error}</ErrorNote></div>}
         {loading && !shop ? (
           <Spinner label="Loading your shop" />

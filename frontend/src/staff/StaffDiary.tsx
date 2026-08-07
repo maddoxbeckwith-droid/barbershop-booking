@@ -111,7 +111,7 @@ export default function StaffDiary() {
   if (!me) {
     return (
       <div className="mx-auto max-w-sm px-6 py-16">
-        <h1 className="font-display text-3xl">Which one are you?</h1>
+        <h1 className="h-section">Which one are you?</h1>
         {error && <div className="mt-4"><ErrorNote onRetry={() => window.location.reload()}>{error}</ErrorNote></div>}
         {!staff ? <Spinner /> : staff.length === 0 ? (
           <div className="mt-6">
@@ -157,7 +157,7 @@ export default function StaffDiary() {
           >
             {myName} ▾
           </button>
-          <h1 className="font-display text-3xl">
+          <h1 className="h-section">
             {isToday ? 'Today' : day.format('ddd D MMM')}
           </h1>
         </div>
@@ -220,7 +220,7 @@ export default function StaffDiary() {
             ))}
           </dl>
           {selected.notes && (
-            <p className="mt-4 border-l-2 border-brass bg-chalk p-3 text-sm">{selected.notes}</p>
+            <p className="mt-4 border-l-2 border-brass bg-cream p-3 text-sm">{selected.notes}</p>
           )}
           {selected.customer_phone && (
             <a href={`tel:${selected.customer_phone}`} className="btn-ghost mt-4 w-full">

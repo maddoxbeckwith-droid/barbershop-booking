@@ -153,10 +153,10 @@ export default function BookingFlow() {
   };
 
   return (
-    <div className="min-h-screen bg-chalk">
+    <div className="min-h-screen bg-cream">
       {/* ---------------- STICKY HEADER + PROGRESS ----------------
           The barber-pole rail moved from a fixed edge strip into the
-          progress bar itself. Same signature, but now it sits where the
+          progress bar itself. Same signature, but it sits where the
           eye already is — a decorative rail down the left edge of a
           phone was invisible in practice and stole 12px of width.
 
@@ -191,7 +191,7 @@ export default function BookingFlow() {
                       current
                         ? 'bg-brass text-ink shadow-card'
                         : done
-                          ? 'bg-ink text-chalk'
+                          ? 'bg-ink text-cream'
                           : 'bg-steel/15 text-steel'
                     }`}
                   >
@@ -222,7 +222,7 @@ export default function BookingFlow() {
           {/* ---- 1. BARBER ---- */}
           {step === 0 && (
             <section>
-              <h1 className="font-display text-3xl sm:text-4xl">Who's cutting?</h1>
+              <h1 className="h-page">Who's cutting?</h1>
               {data.staff.length === 0 ? (
                 <div className="mt-6">
                   <Empty title="This shop hasn't added any barbers yet, so there's nothing to book." />
@@ -252,7 +252,7 @@ export default function BookingFlow() {
           {/* ---- 2. SERVICE ---- */}
           {step === 1 && (
             <section>
-              <h1 className="font-display text-3xl sm:text-4xl">What are you having?</h1>
+              <h1 className="h-page">What are you having?</h1>
               {!services ? <Spinner /> : services.length === 0 ? (
                 <div className="mt-6">
                   <Empty
@@ -292,7 +292,7 @@ export default function BookingFlow() {
           {/* ---- 3. DAY ---- */}
           {step === 2 && (
             <section>
-              <h1 className="font-display text-3xl sm:text-4xl">Which day?</h1>
+              <h1 className="h-page">Which day?</h1>
               <p className="mt-2 text-sm text-steel">
                 Next three weeks. Times are {shop.shop_name}'s local times.
               </p>
@@ -318,7 +318,7 @@ export default function BookingFlow() {
           {/* ---- 4. TIME ---- */}
           {step === 3 && (
             <section>
-              <h1 className="font-display text-3xl sm:text-4xl">
+              <h1 className="h-page">
                 {date ? dayjs(date).format('dddd D MMMM') : 'Pick a time'}
               </h1>
               {error && <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>}
@@ -352,7 +352,7 @@ export default function BookingFlow() {
           {/* ---- 5. DETAILS ---- */}
           {step === 4 && slot && service && (
             <section>
-              <h1 className="font-display text-3xl sm:text-4xl">Last bit</h1>
+              <h1 className="h-page">Last bit</h1>
 
               {/* Order summary. Brass left rule ties it to the price,
                   which is the number people re-read before confirming. */}

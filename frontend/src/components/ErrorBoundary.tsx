@@ -30,13 +30,13 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
 
     return (
       <div className="mx-auto max-w-lg px-6 py-16">
-        <div className="border-l-2 border-signal bg-white p-6">
+        <div className="border-l-2 border-oxblood bg-white p-6">
           <p className="label">Something broke</p>
-          <h1 className="mt-2 font-display text-3xl">This screen didn't load</h1>
+          <h1 className="h-page mt-2">This screen didn't load</h1>
           <p className="mt-3 text-sm text-steel">
             The rest of the app is fine. Reloading usually clears it.
           </p>
-          <pre className="mt-4 overflow-x-auto bg-chalk p-3 font-mono text-xs text-ink">
+          <pre className="mt-4 overflow-x-auto bg-cream p-3 font-mono text-xs text-ink">
             {this.state.error.message}
           </pre>
           <button onClick={() => window.location.reload()} className="btn-primary mt-4">

@@ -18,6 +18,17 @@ export default function TermsAndConditions() {
     <LegalShell
       title="Terms & Conditions"
       updated="4 August 2026"
+      contents={[
+        'Who we are and what we provide',
+        'Subscription, minimum term and cancellation',
+        'Your data, and what happens when you leave',
+        'Payment',
+        'Service availability and our liability',
+        'Acceptable use and your responsibilities',
+        'Intellectual property',
+        'Changes to these terms',
+        'Governing law',
+      ]}
       intro={
         <p>
           These terms govern your use of FLOBOOKIT, an online booking platform

@@ -7,7 +7,7 @@ import { api } from '../lib/api';
 import type { Analytics } from '../lib/api';
 import { useOwnerAuth } from '../lib/auth';
 import { money } from '../lib/format';
-import { Spinner, ErrorNote, Empty } from '../components/ui';
+import { Spinner, ErrorNote, Empty, PageHeader, Stat, PriceList, PriceRow } from '../components/ui';
 
 /**
  * ANALYTICS
@@ -25,12 +25,12 @@ import { Spinner, ErrorNote, Empty } from '../components/ui';
  * NEEDS TESTING: compare total revenue against a week of the diary.
  */
 
-const INK = '#1B3730';
-const BRASS = '#C79B3B';
-const STEEL = '#8A8A85';
+const INK = '#1C1712';
+const BRASS = '#B8863C';
+const STEEL = '#A89C8C';
 // Repeats after six; a shop with more than six services will reuse the
 // first shade, which is fine because the bars are labelled anyway.
-const SERIES = ['#C79B3B', '#1B3730', '#0F4C3A', '#A87F28', '#555555', '#B0433A'];
+const SERIES = ['#B8863C', '#1C1712', '#8A6428', '#6B6055', '#D4A855', '#8C2F26'];
 
 export default function OwnerAnalytics() {
   const { token } = useOwnerAuth();
@@ -54,13 +54,12 @@ export default function OwnerAnalytics() {
 
   return (
     <div className="max-w-5xl">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <div>
-          <h1 className="text-3xl sm:text-4xl">Analytics</h1>
-          <p className="mt-2 text-steel">All time, across every barber.</p>
-        </div>
-        <button onClick={load} className="btn-ghost py-2 text-sm">Refresh</button>
-      </div>
+      <PageHeader
+        eyebrow="Analytics"
+        title="The numbers"
+        sub="All time, across every barber. Cancellations and no-shows are never counted as revenue."
+        action={<button onClick={load} className="btn-ghost py-2 text-sm">Refresh</button>}
+      />
 
       {noData ? (
         <div className="mt-10">
@@ -70,7 +69,7 @@ export default function OwnerAnalytics() {
         <>
           {/* ---------- HEADLINE NUMBERS ---------- */}
           <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Total revenue" value={money(data.revenue.total_pence)} big />
+            <Stat label="Total revenue" value={money(data.revenue.total_pence)} tone="brass" />
             <Stat label="Average booking" value={money(data.revenue.average_per_booking)} />
             <Stat label="Bookings" value={String(data.revenue.bookings)} />
             <Stat
@@ -107,7 +106,7 @@ export default function OwnerAnalytics() {
                   />
                   <Tooltip
                     contentStyle={tooltipStyle}
-                    formatter={(v: any) => [`£${Number(v).toFixed(2)}`, "Revenue"]}
+                    formatter={(v: number) => [`£${v.toFixed(2)}`, 'Revenue']}
                   />
                   <Line
                     type="monotone" dataKey="revenue" stroke={BRASS} strokeWidth={2.5}
@@ -149,14 +148,19 @@ export default function OwnerAnalytics() {
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
-                  <Table
-                    head={['Service', 'Bookings', 'Revenue']}
-                    rows={data.services.map((s) => [
-                      s.service_name,
-                      String(s.bookings),
-                      money(s.revenue_pence),
-                    ])}
-                  />
+                  <div className="mt-5">
+                    <PriceList>
+                      {data.services.map((s) => (
+                        <PriceRow
+                          key={s.service_name}
+                          label={s.service_name}
+                          note={`${s.bookings} booking${s.bookings === 1 ? '' : 's'}`}
+                          value={money(s.revenue_pence)}
+                          leaders
+                        />
+                      ))}
+                    </PriceList>
+                  </div>
                 </>
               )}
             </Panel>
@@ -178,14 +182,19 @@ export default function OwnerAnalytics() {
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
-                  <Table
-                    head={['Barber', 'Bookings', 'Revenue']}
-                    rows={data.staff.map((s) => [
-                      s.staff_name,
-                      String(s.bookings),
-                      money(s.revenue_pence),
-                    ])}
-                  />
+                  <div className="mt-5">
+                    <PriceList>
+                      {data.staff.map((s) => (
+                        <PriceRow
+                          key={s.staff_id}
+                          label={s.staff_name}
+                          note={`${s.bookings} booking${s.bookings === 1 ? '' : 's'}`}
+                          value={money(s.revenue_pence)}
+                          leaders
+                        />
+                      ))}
+                    </PriceList>
+                  </div>
                 </>
               )}
             </Panel>
@@ -200,7 +209,7 @@ export default function OwnerAnalytics() {
               <Mini label="No-shows" value={data.bookings.no_show} tone={data.bookings.no_show > 0 ? 'bad' : undefined} />
             </div>
             {data.bookings.no_show > 0 && (
-              <p className="mt-4 border-l-2 border-signal bg-signal-light p-3 text-sm text-steel">
+              <p className="mt-4 border-l-2 border-oxblood bg-oxblood-light p-3 text-sm text-steel">
                 <strong className="text-ink">{data.bookings.no_show} no-show
                 {data.bookings.no_show === 1 ? '' : 's'}</strong> — the number one
                 complaint from barbers. If it keeps climbing, reminder texts are
@@ -217,24 +226,12 @@ export default function OwnerAnalytics() {
 /* ------------------------------ bits ------------------------------ */
 
 const tooltipStyle = {
-  background: '#fff',
-  border: '1px solid rgba(85,85,85,0.2)',
+  background: '#FAF6EC',
+  border: '1px solid rgba(107,96,85,0.2)',
   borderRadius: 8,
   fontSize: 13,
-  boxShadow: '0 2px 8px rgba(27,55,48,0.1)',
+  boxShadow: '0 2px 8px rgba(28,23,18,0.12)',
 } as const;
-
-function Stat({ label, value, sub, big }: { label: string; value: string; sub?: string; big?: boolean }) {
-  return (
-    <div className={`card p-4 ${big ? 'border-brass/40' : ''}`}>
-      <p className="label">{label}</p>
-      <p className={`mt-1 font-display ${big ? 'text-3xl text-brass-dark' : 'text-2xl text-ink'}`}>
-        {value}
-      </p>
-      {sub && <p className="mt-0.5 text-[13px] text-steel-light">{sub}</p>}
-    </div>
-  );
-}
 
 function Insight({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -249,10 +246,10 @@ function Insight({ label, value, note }: { label: string; value: string; note: s
 }
 
 function Mini({ label, value, tone }: { label: string; value: number; tone?: 'good' | 'bad' }) {
-  const colour = tone === 'good' ? 'text-success' : tone === 'bad' ? 'text-signal' : 'text-ink';
+  const colour = tone === 'good' ? 'text-success' : tone === 'bad' ? 'text-oxblood' : 'text-ink';
   return (
-    <div className="rounded-lg bg-chalk-light p-3 text-center">
-      <p className={`font-display text-2xl ${colour}`}>{value}</p>
+    <div className="rounded-lg bg-cream-light p-3 text-center">
+      <p className={`font-display text-2xl tabular-nums ${colour}`}>{value}</p>
       <p className="label mt-0.5">{label}</p>
     </div>
   );
@@ -261,42 +258,9 @@ function Mini({ label, value, tone }: { label: string; value: number; tone?: 'go
 function Panel({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) {
   return (
     <section className={`card p-5 ${className}`}>
-      <h2 className="text-xl">{title}</h2>
+      <h2 className="h-card">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );
 }
 
-function Table({ head, rows }: { head: string[]; rows: string[][] }) {
-  return (
-    // Scrolls horizontally on a phone rather than crushing three columns
-    // into 300px.
-    <div className="-mx-5 mt-4 overflow-x-auto px-5">
-      <table className="table-striped w-full min-w-[320px] text-left text-[15px]">
-        <thead>
-          <tr className="border-b border-steel/15">
-            {head.map((h, i) => (
-              <th key={h} className={`label py-2 ${i > 0 ? 'text-right' : ''}`}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              {r.map((c, j) => (
-                <td
-                  key={j}
-                  className={`px-2 py-2.5 ${j === 0 ? 'font-medium' : 'text-right'} ${
-                    j === r.length - 1 ? 'font-display text-brass-dark' : ''
-                  }`}
-                >
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}

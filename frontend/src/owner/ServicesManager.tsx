@@ -102,7 +102,7 @@ export default function ServicesManager() {
   return (
     <div className="max-w-2xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl sm:text-4xl">Price list</h1>
+        <h1 className="h-page">Price list</h1>
         <button onClick={() => open(null)} className="btn-primary py-2 text-sm">Add a service</button>
       </div>
 
@@ -115,7 +115,7 @@ export default function ServicesManager() {
           <div className="card divide-y divide-steel/15">
             {services.map((s) => (
               <button key={s.id} onClick={() => open(s)}
-                className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-chalk">
+                className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-cream">
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{s.name}</span>
                   <span className="block font-mono text-xs text-steel">{duration(s.duration_minutes)}</span>
@@ -158,7 +158,7 @@ export default function ServicesManager() {
                 {saving ? 'Saving…' : 'Save'}
               </button>
               {editing && !confirmDelete && (
-                <button onClick={() => setConfirmDelete(true)} className="btn-ghost text-signal">Remove</button>
+                <button onClick={() => setConfirmDelete(true)} className="btn-ghost text-oxblood">Remove</button>
               )}
             </div>
 

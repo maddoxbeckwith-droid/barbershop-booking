@@ -130,7 +130,7 @@ export default function StaffManager() {
   return (
     <div className="max-w-3xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl sm:text-4xl">Barbers</h1>
+        <h1 className="h-page">Barbers</h1>
         <button
           onClick={() => { setEditing(null); setCreating(true); setForm(blank); setRota([]); setError(null); }}
           className="btn-primary py-2 text-sm"
@@ -151,7 +151,7 @@ export default function StaffManager() {
               const days = s.availability?.length ?? 0;
               return (
                 <button key={s.id} onClick={() => openEdit(s)}
-                  className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-chalk">
+                  className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-cream">
                   {photo ? (
                     <img src={photo} alt="" className="avatar h-12 w-12" />
                   ) : (
@@ -161,7 +161,7 @@ export default function StaffManager() {
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{s.name}</span>
-                    <span className={`block text-sm ${days ? 'text-steel' : 'text-signal'}`}>
+                    <span className={`block text-sm ${days ? 'text-steel' : 'text-oxblood'}`}>
                       {days
                         ? `Works ${days} day${days > 1 ? 's' : ''} a week`
                         : 'No hours set — not bookable'}
@@ -230,11 +230,11 @@ export default function StaffManager() {
                       </label>
                       {a ? (
                         <>
-                          <input type="time" className={`field w-28 py-1 ${bad ? 'border-signal' : ''}`}
+                          <input type="time" className={`field w-28 py-1 ${bad ? 'border-oxblood' : ''}`}
                             value={a.startTime}
                             onChange={(e) => setDay(d, { startTime: e.target.value })} />
                           <span className="text-steel">–</span>
-                          <input type="time" className={`field w-28 py-1 ${bad ? 'border-signal' : ''}`}
+                          <input type="time" className={`field w-28 py-1 ${bad ? 'border-oxblood' : ''}`}
                             value={a.endTime}
                             onChange={(e) => setDay(d, { endTime: e.target.value })} />
                         </>
@@ -256,7 +256,7 @@ export default function StaffManager() {
                 {saving ? 'Saving…' : 'Save'}
               </button>
               {editing && (
-                <button onClick={() => remove(editing)} className="btn-ghost text-signal">
+                <button onClick={() => remove(editing)} className="btn-ghost text-oxblood">
                   Remove
                 </button>
               )}
