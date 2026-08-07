@@ -221,5 +221,51 @@ router.post('/init-database', async (req, res) => {
   }
 });
 
+/**
+ * DELETE /api/setup/shop/:slug
+ *
+ * Removes a tenant and everything FK-CASCADEd off it (owners, staff,
+ * services, bookings, hours, portfolio photos, faqs, reviews, review
+ * cache — see schema.sql) in one statement. For clearing test/demo
+ * shops out of production; not exposed anywhere in the UI.
+ *
+ * Body must be { "confirm": "<slug>" }, exact match against the URL
+ * param. This is the only thing standing between a stray request and a
+ * permanently deleted shop, so it checks equality, not truthiness.
+ */
+router.delete('/shop/:slug', async (req, res) => {
+  const { slug } = req.params;
+  const confirm = req.body && req.body.confirm;
+
+  if (confirm !== slug) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Confirmation missing or does not match',
+      hint: `Send { "confirm": "${slug}" } in the request body to proceed.`,
+    });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      'DELETE FROM tenants WHERE slug = $1 RETURNING slug',
+      [slug]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ ok: false, error: `No shop found with slug "${slug}"` });
+    }
+
+    console.log(`[setup] DELETED tenant "${slug}" and all associated data`);
+    return res.json({
+      ok: true,
+      deleted: slug,
+      message: 'Shop and all associated data permanently deleted',
+    });
+  } catch (err) {
+    console.error(`[setup] failed to delete tenant "${slug}":`, err.code || '', err.message);
+    return res.status(500).json({ ok: false, code: err.code, error: err.message });
+  }
+});
+
 module.exports = router;
 module.exports.setupEnabled = ENABLED;
