@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { query } = require('../db');
 const { requireOwner } = require('../middleware/auth');
-const { uploader, publicPath } = require('../middleware/upload');
+const { uploader, putObject } = require('../middleware/upload');
 
 const router = express.Router();
 router.use(requireOwner);   // every route below is tenant-scoped by token
@@ -57,22 +57,26 @@ router.put('/staff-password', async (req, res, next) => {
 // ---------------- IMAGE UPLOADS (PHASE 2) ----------------
 //
 // All three endpoints take multipart/form-data with a single field
-// named `file` (portfolio takes `files`, up to 10). They write to disk,
-// store the RELATIVE path in the database, and return the same path so
-// the frontend can show the image immediately without a refetch.
+// named `file` (portfolio takes `files`, up to 10). Multer holds the
+// file in memory, putObject pushes it to Supabase Storage, and the
+// ABSOLUTE public URL it returns is what goes in the database and back
+// to the frontend so the image shows immediately without a refetch.
+//
+// Local disk is deliberately not involved: Railway wipes it on every
+// redeploy, which is what destroyed the original uploads.
 //
 // requireOwner runs before multer (router.use above), so req.tenantId is
-// already populated by the time the filename callback fires.
+// already populated by the time putObject builds the key.
 //
-// NEEDS TESTING (all three): upload an image, confirm 201 + a `url`
-// like /uploads/logos/xxxx.jpg, confirm the file exists on disk under
-// public/uploads/, and confirm it renders in the browser.
+// NEEDS TESTING (all four): upload an image, confirm 201 + a `url` like
+// https://<project>.supabase.co/storage/v1/object/public/uploads/...,
+// confirm the object exists in the bucket, and confirm it renders.
 
 /** POST /api/owner/upload/logo — field name: file */
 router.post('/upload/logo', uploader('logos').single('file'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: 'No image received' });
   try {
-    const url = publicPath('logos', req.file.filename);
+    const url = await putObject('logos', req, req.file);
     await query('UPDATE tenants SET logo_url = $1 WHERE id = $2', [url, req.tenantId]);
     res.status(201).json({ url });
   } catch (err) { next(err); }
@@ -82,7 +86,7 @@ router.post('/upload/logo', uploader('logos').single('file'), async (req, res, n
 router.post('/upload/hero', uploader('hero').single('file'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: 'No image received' });
   try {
-    const url = publicPath('hero', req.file.filename);
+    const url = await putObject('hero', req, req.file);
     await query('UPDATE tenants SET hero_image_url = $1 WHERE id = $2', [url, req.tenantId]);
     res.status(201).json({ url });
   } catch (err) { next(err); }
@@ -92,7 +96,7 @@ router.post('/upload/hero', uploader('hero').single('file'), async (req, res, ne
 router.post('/upload/staff/:id', uploader('staff').single('file'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: 'No image received' });
   try {
-    const url = publicPath('staff', req.file.filename);
+    const url = await putObject('staff', req, req.file);
     const { rows } = await query(
       'UPDATE staff SET photo_url = $1 WHERE id = $2 AND tenant_id = $3 RETURNING id, photo_url',
       [url, req.params.id, req.tenantId]
@@ -121,7 +125,7 @@ router.post('/upload/portfolio', uploader('portfolio').array('files', 10), async
   try {
     const created = [];
     for (const f of files) {
-      const url = publicPath('portfolio', f.filename);
+      const url = await putObject('portfolio', req, f);
       const { rows } = await query(
         `INSERT INTO portfolio_photos (tenant_id, staff_id, photo_url, caption)
          VALUES ($1,$2,$3,$4) RETURNING *`,

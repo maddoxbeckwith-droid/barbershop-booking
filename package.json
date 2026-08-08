@@ -9,18 +9,16 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-
     "//db:setup": "WAS: psql $DATABASE_URL -f db/schema.sql — npm does not load .env into the shell, so $DATABASE_URL was EMPTY and psql applied the schema to your default database instead of the one the API uses. That is almost certainly why every data endpoint 500s.",
     "db:setup": "node db/setup.js",
     "db:doctor": "node db/doctor.js",
     "db:seed": "node db/seed.js",
-
     "//email:test": "Sends one real email and prints the exact SMTP error if it fails. Run this before debugging the leads form.",
     "email:test": "node scripts/test-email.js",
-
     "check": "node --check src/server.js && node --check src/db.js && node --check src/middleware/auth.js && node --check src/middleware/upload.js && node --check src/routes/auth.js && node --check src/routes/owner.js && node --check src/routes/public.js && node --check src/routes/staff-portal.js && node --check src/services/availability.js && node --check src/services/email.js && node --check src/services/reviews.js && node --check src/routes/directory.js && node --check src/routes/setup.js && node --check db/setup.js && node --check db/doctor.js && node --check scripts/test-email.js && echo 'all backend files parse'"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.112.2",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

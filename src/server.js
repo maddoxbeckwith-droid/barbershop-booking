@@ -1,6 +1,4 @@
 require('dotenv').config();
-const path = require('path');
-const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -39,29 +37,16 @@ if (process.env.TRUST_PROXY !== 'false') {
 }
 
 // ---------------------------------------------------------------
-// UPLOAD DIRECTORIES
-// Created at boot so a fresh clone never 500s on the first upload.
-// ---------------------------------------------------------------
-const UPLOAD_ROOT = path.join(__dirname, '..', 'public', 'uploads');
-for (const kind of ['logos', 'staff', 'portfolio', 'hero']) {
-  fs.mkdirSync(path.join(UPLOAD_ROOT, kind), { recursive: true });
-}
-
-// ---------------------------------------------------------------
 // SECURITY HEADERS
 //
-// helmet's default `Cross-Origin-Resource-Policy: same-origin` blocks
-// the browser from loading an <img> served by :4000 into a page served
-// by :5173. In dev that is every single uploaded photo. Setting this to
-// cross-origin is what makes uploads actually appear on screen.
-// NEEDS TESTING: upload a logo, confirm it renders on the public page
-// (a broken image icon here means this header regressed).
+// Images are served by Supabase now, so CORP no longer gates whether
+// uploads render. It stays cross-origin because the frontend runs on a
+// different origin than this API in both dev and production.
 // ---------------------------------------------------------------
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
-    // The API serves JSON + static images only, never HTML, so CSP here
-    // buys nothing and breaks image embedding in some browsers.
+    // The API serves JSON only, never HTML, so CSP here buys nothing.
     contentSecurityPolicy: false,
   })
 );
@@ -81,22 +66,10 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 
-// ---------------------------------------------------------------
-// STATIC UPLOADS
-// DB stores a relative path ("/uploads/logos/abc.jpg"); the frontend
-// prefixes it with the API base. Relative paths keep the database
-// portable when the domain changes.
-// ---------------------------------------------------------------
-app.use(
-  '/uploads',
-  express.static(UPLOAD_ROOT, {
-    maxAge: '7d',
-    fallthrough: true,
-    index: false,
-    // Never let a crafted filename execute anything.
-    dotfiles: 'deny',
-  })
-);
+// Uploads are no longer served from here — they live in Supabase
+// Storage and the database holds their absolute public URL. Railway's
+// filesystem is ephemeral, so anything written to local disk was lost
+// on the next redeploy.
 
 // Brute-force protection on login endpoints.
 app.use(
